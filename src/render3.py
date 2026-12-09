@@ -94,8 +94,13 @@ class Anim3(Anim):
             return rows, anc, ex, -0.6 * math.sin(math.pi * fr / 0.25)
         flip = k % 2
         al, ar = ('up', 'down') if flip == 0 else ('down', 'up')
-        tap = (2 <= b < 3.5) or (12 <= b < PULL0)       # 4-leg tap in 8ths: big in bar 0, gag in the peak
-        if tap:
+        if 12 <= b < PULL0:                             # peak: double time, arms swap every 8th, hop every beat
+            h = int(b * 2)
+            al, ar = ('up', 'down') if h % 2 == 0 else ('down', 'up')
+            legs = 'tap_a' if h % 2 == 0 else 'tap_b'
+            rows, anc, ex = C.front(al, ar, legs, e)
+            return rows, anc, ex, -1.2 * math.sin(math.pi * min(fr / 0.4, 1.0))
+        if 2 <= b < 3.5:                                # 4-leg tap in 8ths at full size (bar 0)
             legs = 'tap_a' if int(b * 2) % 2 == 0 else 'tap_b'
             rows, anc, ex = C.front(al, ar, legs, e)
             return rows, anc, ex, 0.0
