@@ -25,18 +25,32 @@ def emoji_dance(path, bpm=130):
     save_gif(frames, path, ms)
 
 
-def emoji_tap(path, bpm=122):
-    """signature '4-leg tap': deadpan face and frozen body, legs alternate every 16th,
-    claw pumps on the 3-3-4-3-3 accents (steps 3, 6, 10, 13)"""
+def emoji_tap(path, bpm=120):
+    """signature '4-leg tap' (critique 20 M5: 16ths were too small to see at 32 px):
+    legs alternate every 8th, the whole body bobs on each beat, arms swap on each beat"""
     seq = []
-    for st in range(16):
+    for st in range(8):
         legs = 'tap_a' if st % 2 == 0 else 'tap_b'
-        al = ar = 'mid'
-        if st in (3, 6, 10, 13):
-            al, ar = ('up', 'mid') if st in (3, 10) else ('mid', 'up')
-        r, a, e = C.front(al, ar, legs, 'open'); seq.append((r, a, e, 0.0))
+        al, ar = ('up', 'down') if (st // 2) % 2 == 0 else ('down', 'up')
+        r, a, e = C.front(al, ar, legs, 'open'); seq.append((r, a, e, -0.5 if st % 2 == 0 else 0.0))
     frames = [frame(*s) for s in seq]
-    save_gif(frames, path, int(round(60000 / bpm / 4)))
+    save_gif(frames, path, int(round(60000 / bpm / 2)))
+
+
+def emoji_ship(path, bpm=120):
+    """one bar of the video's signature: both-arms-up snap on the downbeat (the 'bli-blip'),
+    then the tap-and-swap groove, and a crouch that winds up the next snap"""
+    seq = []
+    r, a, e = C.front('raise', 'raise', 'stand', 'open'); seq.append((r, a, e, -0.8))
+    r, a, e = C.front('raise', 'raise', 'stand', 'open'); seq.append((r, a, e, 0.0))
+    for st in range(2, 6):
+        al, ar = ('up', 'down') if (st // 2) % 2 == 1 else ('down', 'up')
+        r, a, e = C.front(al, ar, 'tap_a' if st % 2 == 0 else 'tap_b', 'open')
+        seq.append((r, a, e, -0.4 if st % 2 == 0 else 0.0))
+    r, a, e = C.front('up', 'down', 'stand', 'open'); seq.append((r, a, e, 0.0))
+    r, a, e = C.front('low', 'low', 'squat', 'open'); seq.append((r, a, e, 0.0))
+    frames = [frame(*s) for s in seq]
+    save_gif(frames, path, int(round(60000 / bpm / 2)))
 
 
 def emoji_spin(path):
@@ -74,5 +88,6 @@ if __name__ == '__main__':
     emoji_dance(os.path.join(OUT, 'clawd-dance-128.gif'))
     emoji_spin(os.path.join(OUT, 'clawd-spin-128.gif'))
     emoji_tap(os.path.join(OUT, 'clawd-tap-128.gif'))
+    emoji_ship(os.path.join(OUT, 'clawd-ship-128.gif'))
     sticker(os.path.join(OUT, 'clawd-victory-sticker.png'))
     print('ok')
