@@ -1,0 +1,86 @@
+"""Storyboard images for the decision page (drafts/board/*.png)."""
+import os, sys
+from PIL import Image, ImageDraw, ImageFont
+import clawd as C
+import bgs
+from render import Anim
+from render2 import Anim2, SCHED2
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', 'drafts', 'board')
+os.makedirs(OUT, exist_ok=True)
+FONT = ImageFont.truetype(os.path.join(HERE, 'fonts', 'Galmuri11.ttf'), 22)
+FONTB = ImageFont.truetype(os.path.join(HERE, 'fonts', 'Galmuri11-Bold.ttf'), 22)
+BG = (20, 20, 19); IV = (240, 238, 230); MUTED = (150, 150, 146)
+
+
+def strip(frames, labels, path, w=300, cols=None, title=None):
+    cols = cols or len(frames)
+    rows = (len(frames) + cols - 1) // cols
+    top = 50 if title else 0
+    im = Image.new('RGB', (cols * (w + 16) + 16, top + rows * (w + 64) + 16), BG)
+    d = ImageDraw.Draw(im)
+    if title:
+        d.text((16, 14), title, font=FONTB, fill=IV)
+    for i, (f, lab) in enumerate(zip(frames, labels)):
+        x = 16 + (i % cols) * (w + 16); y = top + 16 + (i // cols) * (w + 64)
+        im.paste(f.convert('RGB').resize((w, w), Image.LANCZOS), (x, y))
+        for j, line in enumerate(lab.split('\n')):
+            d.text((x, y + w + 6 + j * 24), line, font=FONT if j else FONTB, fill=IV if j == 0 else MUTED)
+    im.save(path)
+
+
+def v2_timeline():
+    A = Anim2()
+    pts = [(0.05, 'bar 0', '첫 프레임부터 훅'), (2.0, 'bar 0', '팔로 모티프 연주'), (3.8, 'bar 0 끝', '선글라스 낙하'),
+           (5.0, 'bar 1', '업적 배경 시작'), (9.0, 'bar 2', '2박마다 교체'), (17.0, 'bar 4', '줌아웃 진행'),
+           (21.5, 'bar 5', '피크: 1박 교체'), (24.6, 'bar 6', '고요 속 리빌'), (26.0, 'bar 6', '타일 = 업적'),
+           (27.6, 'bar 6 끝', '거대 Clawd'), (29.0, 'bar 7', '딸깍 + 홀드'), (31.9, '끝', '= 첫 프레임 (루프)')]
+    frames, labels = [], []
+    for b, a, c in pts:
+        frames.append(A.frame(b * A.spb)); labels.append(f'{b * A.spb:.1f}s · {a}\n{c}')
+    strip(frames, labels, os.path.join(OUT, 'v2_timeline.png'), w=260, cols=6,
+          title='V2 · 8마디 15.7초 · 122 BPM · 매그너스식 리빌 + 무한 루프')
+
+
+def endings():
+    frames, labels = [], []
+    for end, b, lab in (('swarm', 22.6, 'E1 군단\nClawd가 7x7로 증식'), ('mosaic', 22.6, 'E2 모자이크\n업적 타일로 된 거대 Clawd'),
+                        ('terminal', 22.6, 'E3 터미널\n다 터미널 안이었다 + 프롬프트')):
+        A = Anim('A_chipfunk_130', end, size=1080, notext=True)
+        frames.append(A.frame(b * A.spb)); labels.append(lab)
+    strip(frames, labels, os.path.join(OUT, 'endings.png'), w=340, title='엔딩 3안 (텍스트 없는 버전)')
+
+
+def scenes():
+    names = [n for _, n in SCHED2]
+    lab = {'space': '우주/로켓', 'terminal': '코드 ALL TESTS PASSED', 'mars': '화성 로버', 'dna': 'DNA/바이오',
+           'chalkboard': '수학 증명', 'golden_gate': '금문교 (Golden Gate Claude)', 'vending': '자판기+텅스텐 (Project Vend)',
+           'handheld': '핸드헬드 RPG (Plays…)', 'galaxy': '은하', 'atom': '원자/물리', 'datacenter': '데이터센터',
+           'chart': '벤치마크 SOTA'}
+    frames = [bgs.render(n, 1.3, 540) for n in names]
+    strip(frames, [lab[n] + '\n' + n for n in names], os.path.join(OUT, 'scenes_color.png'), w=220, cols=6,
+          title='업적 배경 12종 (컬러)')
+    frames = [bgs.render(n, 1.3, 540, mono=True) for n in names]
+    strip(frames, [lab[n] + '\n' + n for n in names], os.path.join(OUT, 'scenes_mono.png'), w=220, cols=6,
+          title='업적 배경 12종 (통일 팔레트: 오렌지는 Clawd 전용)')
+
+
+def moves():
+    P = [('기본', C.front()), ('팔 교차 A', C.front('up', 'down')), ('팔 교차 B', C.front('down', 'up')),
+         ('스쿼트', C.front('low', 'low', 'squat', 'shades')), ('스텝', C.front('up', 'down', 'step_l', 'shades')),
+         ('승리', C.front('raise', 'raise', 'stand', 'shades'))]
+    spin = C.spin_frames()
+    P += [('회전 ' + str(i + 1), f) for i, f in enumerate(spin[1:5])]
+    frames, labels = [], []
+    for lab, (rows, anc, ex) in P:
+        im = Image.new('RGBA', (300, 300), BG + (255,))
+        C.draw_sprite(im, rows, anc, 150, 150 + 4 * 18, 18, extras=ex)
+        frames.append(im); labels.append(lab)
+    strip(frames, labels, os.path.join(OUT, 'moves.png'), w=180, cols=10,
+          title='춤 어휘: 팔 1칸 교차 + 바운스 + 2마디마다 회전, 드롭에서 선글라스')
+
+
+if __name__ == '__main__':
+    v2_timeline(); endings(); scenes(); moves()
+    print('ok')
