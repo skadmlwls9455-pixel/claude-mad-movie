@@ -31,8 +31,8 @@ def strip(frames, labels, path, w=300, cols=None, title=None):
 
 
 def v2_timeline():
-    A = Anim2()
-    pts = [(0.05, 'bar 0', '첫 프레임부터 훅'), (2.0, 'bar 0', '팔로 모티프 연주'), (3.8, 'bar 0 끝', '선글라스 낙하'),
+    A = Anim2('D_hookchip8_132')
+    pts = [(0.05, 'bar 0', '첫 프레임부터 훅'), (2.3, 'bar 0', '팔로 훅 연타'), (3.8, 'bar 0 끝', '선글라스 낙하'),
            (5.0, 'bar 1', '업적 배경 시작'), (9.0, 'bar 2', '2박마다 교체'), (17.0, 'bar 4', '줌아웃 진행'),
            (21.5, 'bar 5', '피크: 1박 교체'), (24.6, 'bar 6', '고요 속 리빌'), (26.0, 'bar 6', '타일 = 업적'),
            (27.6, 'bar 6 끝', '거대 Clawd'), (29.0, 'bar 7', '딸깍 + 홀드'), (31.9, '끝', '= 첫 프레임 (루프)')]
@@ -40,7 +40,7 @@ def v2_timeline():
     for b, a, c in pts:
         frames.append(A.frame(b * A.spb)); labels.append(f'{b * A.spb:.1f}s · {a}\n{c}')
     strip(frames, labels, os.path.join(OUT, 'v2_timeline.png'), w=260, cols=6,
-          title='V2 · 8마디 15.7초 · 122 BPM · 매그너스식 리빌 + 무한 루프')
+          title=f'V2 · 8마디 {32 * A.spb:.1f}초 · {A.bpm} BPM (BGM D) · 매그너스식 리빌 + 무한 루프')
 
 
 def endings():
@@ -84,6 +84,49 @@ def moves():
           title='춤 어휘: 팔 1칸 교차 + 바운스 + 2마디마다 회전, 드롭에서 선글라스')
 
 
+def hooks():
+    """piano roll: old motif (A) vs the new earworm hook (D)"""
+    import songs
+    from synth import n2m
+    NAMES = 'C C# D D# E F F# G G# A A# B'.split()
+    FLAT = {'C#': 'Db', 'D#': 'Eb', 'G#': 'Ab', 'A#': 'Bb'}
+    cell, row, lo, hi = 20, 16, n2m('D5'), n2m('F#6')
+    panels = [('A 칩펑크 (이전): 펜타토닉이 위아래로 돌아다님, 화음 Am-F-G', n2m('A4'),
+               [('Am', songs.CALL_MIN), ('Am', songs.RESP_MIN), ('F', songs.CALL_MIN), ('G', songs.RESP_MIN)], False),
+              ('D 훅 칩 (새): 같은 음 연타 → 높은 음에서 하강, 4마디째만 단조로 꺾임', n2m('C5'),
+               [('C', songs.HOOK_CALL), ('Am', songs.HOOK_RESP), ('F', songs.HOOK_CALL2), ('Fm', songs.HOOK_SIGH)], True)]
+    W = 16 + 64 * cell + 16 + 60
+    H = len(panels) * ((hi - lo + 1) * row + 110) + 60
+    im = Image.new('RGB', (W, H), BG); d = ImageDraw.Draw(im)
+    d.text((16, 14), '훅 모양 비교 (4마디, 16분음표 격자)', font=FONTB, fill=IV)
+    small = ImageFont.truetype(os.path.join(HERE, 'fonts', 'Galmuri9.ttf'), 13)
+    y0 = 60
+    for title, tonic, bars, new in panels:
+        d.text((16, y0), title, font=FONT, fill=C.ORANGE if new else MUTED)
+        top = y0 + 40; x0 = 76
+        for m in range(lo, hi + 1):
+            y = top + (hi - m) * row
+            if NAMES[m % 12] in ('C', 'E', 'G'):
+                d.text((16, y), NAMES[m % 12] + str(m // 12 - 1), font=small, fill=MUTED)
+            d.line([(x0, y + row), (x0 + 64 * cell, y + row)], fill=(32, 32, 30))
+        for bi, (chord, notes) in enumerate(bars):
+            bx = x0 + bi * 16 * cell
+            d.line([(bx, top), (bx, top + (hi - lo + 1) * row)], fill=(70, 70, 66), width=2)
+            sigh = new and chord == 'Fm'
+            d.text((bx + 6, top + (hi - lo + 1) * row + 6), chord, font=FONTB, fill=C.ORANGE if sigh else IV)
+            for st, semi, ln in notes:
+                m = tonic + semi
+                x = bx + st * cell; y = top + (hi - m) * row
+                col = C.ORANGE if new else (120, 120, 116)
+                if sigh and NAMES[m % 12] in ('G#', 'D#'):
+                    col = (240, 238, 230)
+                d.rectangle([x + 1, y + 1, x + ln * cell - 2, y + row - 1], fill=col)
+                nm = NAMES[m % 12]; nm = FLAT.get(nm, nm) if (new and chord in ('F', 'Fm')) else nm
+                d.text((x + 3, y - 15), nm, font=small, fill=MUTED)
+        y0 = top + (hi - lo + 1) * row + 50
+    im.save(os.path.join(OUT, 'hooks.png'))
+
+
 if __name__ == '__main__':
-    v2_timeline(); endings(); scenes(); moves()
+    v2_timeline(); endings(); scenes(); moves(); hooks()
     print('ok')
