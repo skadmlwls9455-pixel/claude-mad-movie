@@ -79,7 +79,7 @@ def main():
     for v in C['videos']:
         cls = 'card star' if v.get('star') else 'card'
         tag = f"<span class='tag'>{esc(v['tag'])}</span>" if v.get('tag') else ''
-        cards.append(f"<div class='{cls}'><video src='animatic/{v['file']}#t=4' controls loop playsinline preload='metadata'></video>"
+        cards.append(f"<div class='{cls}'><video src='animatic/{v['file']}#t={v.get('t', 4)}' controls loop playsinline preload='metadata'></video>"
                      f"<h4>{esc(v['name'])}{tag}</h4><p>{md_inline(v['desc'])}</p><p class='small'><code>drafts/animatic/{v['file']}</code></p></div>")
     parts.append(section('1. 시안 영상', f"<p>{md_inline(C['videos_intro'])}</p><div class='grid g2'>{''.join(cards)}</div>"))
 
@@ -99,9 +99,9 @@ def main():
 
     # pack
     p = (f"<p>{md_inline(C['pack_intro'])}</p><div class='grid g4'>"
+         f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-ship-128.gif', 'image/gif')}'><h4>128px 쉽잇 이모지 (시그니처)</h4><p>영상과 같은 1마디: 다운비트에 양팔 업 + 4족 탭. 120 BPM 8분음표</p></div>"
+         f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-tap-128.gif', 'image/gif')}'><h4>128px 4족 탭</h4><p>다리 4개를 8분음표로 번갈아 탭 + 박마다 몸 바운스. 32px에서도 보이게 움직임을 3~4배로 키움</p></div>"
          f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-dance-128.gif', 'image/gif')}'><h4>128px 댄스 이모지</h4><p>투명 GIF, 슬랙·디스코드용</p></div>"
-         f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-spin-128.gif', 'image/gif')}'><h4>128px 회전 이모지</h4><p>clawd-emotes-skill의 정면·3/4·측면·후면 포즈 순서를 따름</p></div>"
-         f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-tap-128.gif', 'image/gif')}'><h4>128px 4족 탭 (시그니처 후보)</h4><p>몸·얼굴은 무표정하게 정지, 다리 4개만 16분으로 번갈아 탭. 악센트에 집게 펌프</p></div>"
          f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-victory-sticker.png')}'><h4>승리 포즈 스티커</h4><p>정지 프레임 하나로 리액션 짤이 되게</p></div></div>")
     parts.append(section('4. 배포 팩 시안', p))
 
