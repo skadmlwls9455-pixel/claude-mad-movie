@@ -275,5 +275,12 @@ class Song:
         out *= 0.89 / (np.max(np.abs(out)) + 1e-9)
         return out
 
-    def write(self, path, sends=None):
-        sf.write(path, self.mix(sends), SR, subtype='PCM_16')
+    def write(self, path, sends=None, loop=False):
+        out = self.mix(sends)
+        if loop:   # seamless loop: fold the reverb/delay tail back onto the start, cut to exactly len
+            n = int(round(self.len * SR))
+            tail = out[n:]
+            out = out[:n].copy()
+            out[:len(tail)] += tail[:n]
+            out *= 0.89 / (np.max(np.abs(out)) + 1e-9)
+        sf.write(path, out, SR, subtype='PCM_16')

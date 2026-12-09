@@ -322,3 +322,68 @@ def hook_chip8(bpm=132):
 
 
 SONGS['D_hookchip8_132'] = hook_chip8
+
+
+# ---------------------------------------------------------------- A loop: 6-bar, 120 BPM, the seam IS the drop
+def chip_funk_loop6(bpm=120):
+    """Song A re-arranged for a 12 s loop (critiques 20/21): the file starts ON the drop and ends with the
+    pre-drop devices (low end out, 808 pickup, a silent 16th), so every loop restart lands a drop.
+    [0] drop Am CALL  [1] F RESP  [2] G CALL  [3] peak Am RESP +12  [4] breakdown = pull-back  [5] click + sting
+    The 'bli-blip' sonic logo hits on every bar downbeat, 1:1 with Clawd's both-arms-up snap."""
+    S = Song(bpm, 6)
+    A = n2m('A4')
+    roots = [A - 24, A - 28, A - 26, A - 24]                  # Am F G Am
+    chords = [[0, 3, 7], [-4, 0, 3], [-2, 2, 5], [0, 3, 7]]
+
+    def stab(bar):
+        S.add('fx', 'blip', S.s(bar * 16), A + 12, 0.06, 0.6, -0.2)
+        S.add('fx', 'blip', S.s(bar * 16 + 1), A + 19, 0.06, 0.6, 0.2)
+
+    for b in range(4):
+        base = b * 16
+        root = roots[b]
+        peak = b == 3
+        stab(b)
+        for k in (0, 3, 6, 8, 11, 14):
+            S.add('drums', 'kick', S.s(base + k), gain=0.85 if k == 0 else (0.75 if k == 8 else 0.5))
+            S.add('sub', 'sub', S.s(base + k), root + (12 if k in (6, 14) else 0), S.s(2), 0.3)
+        for k in (4, 12):
+            S.add('drums', 'clap', S.s(base + k), gain=0.9)
+            S.add('drums', 'snare', S.s(base + k), gain=0.35)
+        for k in range(16):
+            S.add('hats', 'hat', S.s(base + k), gain=(0.5 if k % 2 else 0.25) * (1.2 if peak else 1), pan=0.3)
+        if peak:
+            for k in (2, 6, 10, 14):
+                S.add('hats', 'ohat', S.s(base + k), gain=0.35, pan=-0.3)
+        notes = CALL_MIN if b % 2 == 0 else RESP_MIN
+        play_motif(S, b, A + (12 if peak else 0), notes, 'cowbell', 1.7 if not peak else 1.2)
+        play_motif(S, b, A - 12, notes, 'lead', 0.38, duty=0.125)
+        for k in range(0, 16, 2):
+            c = chords[b][(k // 2) % 3]
+            S.add('arp', 'arp', S.s(base + k + 1), A + c, S.s(0.8), 0.18, -0.4)
+    # bar 4: breakdown = the pull-back (drums out, F -> G glide, soft call, riser, snare pickup)
+    base = 4 * 16
+    S.add('drums', 'kick', S.s(base), gain=0.7)
+    S.add('sub', 'sub', S.s(base), A - 28, S.s(8), 0.32)
+    S.add('sub', 'sub', S.s(base + 8), A - 26, S.s(8), 0.32, glide_from=A - 28)
+    for st, semi, ln in CALL_MIN:
+        S.add('cowbell', 'cowbell', S.s(base + st), A + semi, 0.1, 0.9 * (0.6 + 0.4 * st / 16))
+    S.add('fx', 'riser', S.s(base), None, S.s(16), 0.75)
+    for st in (14, 15):
+        S.add('drums', 'snare', S.s(base + st), gain=0.5)
+    # bar 5: the click (full hit + logo), the call once more, level-up sting, then the pre-drop -> loop
+    base = 5 * 16
+    S.add('drums', 'kick', S.s(base), gain=1.0); S.add('drums', 'clap', S.s(base), gain=1.0)
+    S.add('sub', 'sub', S.s(base), A - 24, S.s(6), 0.45)
+    stab(5)
+    play_motif(S, 5, A, CALL_MIN[:4], 'cowbell', 1.6)
+    for i, c in enumerate([0, 3, 7, 12, 15, 19, 24]):
+        S.add('fx', 'arp', S.s(base + 8) + i * S.s(0.5), A + c, S.s(0.5), 0.5, (i % 2) * 0.4 - 0.2, duty=0.25)
+    S.add('fx', 'lead', S.s(base + 12), A + 24, S.s(1.8), 0.7, 0, duty=0.5)
+    S.add('sub', 'sub', S.s(base + 14), A - 24, S.s(0.8), 0.5)            # 808 pickup (the only low end)
+    S.add('drums', 'snare', S.s(base + 14), gain=0.4)
+    S.gates.append((S.s(base + 15), S.s(base + 16), 0, 0.0))             # a silent 16th, then the loop's drop
+    return S, {'cowbell': (0.25, 0.25), 'lead': (0.3, 0.3), 'arp': (0.2, 0.1), 'fx': (0.35, 0.3), 'drums': (0.08, 0)}
+
+
+SONGS['A3_chipfunk_loop6_120'] = chip_funk_loop6
