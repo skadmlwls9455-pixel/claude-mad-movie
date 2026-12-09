@@ -31,8 +31,8 @@ def strip(frames, labels, path, w=300, cols=None, title=None):
 
 
 def v2_timeline():
-    A = Anim2('D_hookchip8_132')
-    pts = [(0.05, 'bar 0', '첫 프레임부터 훅'), (2.3, 'bar 0', '팔로 훅 연타'), (3.8, 'bar 0 끝', '선글라스 낙하'),
+    A = Anim2()
+    pts = [(0.05, 'bar 0', '첫 프레임부터 훅'), (2.0, 'bar 0', '팔로 모티프 연주'), (3.8, 'bar 0 끝', '선글라스 낙하'),
            (5.0, 'bar 1', '업적 배경 시작'), (9.0, 'bar 2', '2박마다 교체'), (17.0, 'bar 4', '줌아웃 진행'),
            (21.5, 'bar 5', '피크: 1박 교체'), (24.6, 'bar 6', '고요 속 리빌'), (26.0, 'bar 6', '타일 = 업적'),
            (27.6, 'bar 6 끝', '거대 Clawd'), (29.0, 'bar 7', '딸깍 + 홀드'), (31.9, '끝', '= 첫 프레임 (루프)')]
@@ -40,7 +40,7 @@ def v2_timeline():
     for b, a, c in pts:
         frames.append(A.frame(b * A.spb)); labels.append(f'{b * A.spb:.1f}s · {a}\n{c}')
     strip(frames, labels, os.path.join(OUT, 'v2_timeline.png'), w=260, cols=6,
-          title=f'V2 · 8마디 {32 * A.spb:.1f}초 · {A.bpm} BPM (BGM D) · 매그너스식 리빌 + 무한 루프')
+          title=f'V2 · 8마디 {32 * A.spb:.1f}초 · {A.bpm} BPM (BGM A) · 매그너스식 리빌 + 무한 루프')
 
 
 def endings():
