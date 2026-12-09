@@ -16,8 +16,18 @@ import clawd as C
 import bgs
 from render import Anim, BG0, pix_text, TILE_SCENES
 
-SCHED2 = [(4, 'space'), (6, 'terminal'), (8, 'mars'), (10, 'dna'), (12, 'chalkboard'), (14, 'golden_gate'),
-          (16, 'vending'), (18, 'handheld'), (20, 'galaxy'), (21, 'atom'), (22, 'datacenter'), (23, 'chart')]
+# 'desk to space': the achievements grow in scale while Clawd shrinks; the peak bar ends on the galaxy,
+# which the reveal then shows to be one 2x2 block of Clawd's belly
+SCHED2 = [(4, 'terminal'), (6, 'handheld'), (8, 'vending'), (10, 'chalkboard'), (12, 'dna'), (14, 'atom'),
+          (16, 'datacenter'), (18, 'golden_gate'), (20, 'chart'), (21, 'mars'), (22, 'space'), (23, 'galaxy')]
+
+
+HERO = [(5, 5), (5, 6), (6, 5), (6, 6)]
+# the tiles right around the hero show the most recent scenes, so the pull-back reads as
+# 'everything we just saw was part of Clawd'
+_ring = [(4, 5), (4, 6), (5, 7), (6, 7), (7, 6), (7, 5), (6, 4), (5, 4), (4, 4), (4, 7), (7, 7), (7, 4)]
+_recent = [n for _, n in reversed(SCHED2[:-1])]
+NEAR = {rc: _recent[i % len(_recent)] for i, rc in enumerate(_ring)}
 
 
 def smooth(x):
@@ -34,8 +44,8 @@ class Anim2(Anim):
         self.early = 1.0 / fps / self.spb          # cut one frame early, in beats
 
     def unit(self, b):
-        x = min(max(b / 24.0, 0), 1)
-        return self.u0 * (0.5 ** x)        # 60% -> 30% of frame width over bars 0-5
+        x = min(max((b - 4) / 20.0, 0), 1)
+        return self.u0 * (0.5 ** x)        # 60% -> 30% of frame width; starts with the drop (beat 4)
 
     def scene(self, b):
         b = b + self.early
@@ -75,17 +85,11 @@ class Anim2(Anim):
         u0 = self.u0
         rows, anc, _ = C.front()                         # the canonical icon (10 rows incl. 2 pad rows)
         z = smooth((b - 24) / 3.5)                        # zoom progress (log space), done at beat 27.5
-        tile = s * (u0 / s) ** z
-        hero_r, hero_c = 5, 6                             # a torso pixel near the centre
-        # final layout: identical to the intro Clawd (body centred on frame centre)
-        fin_ox = s / 2 - 6 * tile
-        fin_oy = s / 2 - 4 * tile - 2 * tile
-        # during the zoom, keep the hero tile filling the frame centre, blend toward final layout
-        hero_ox = s / 2 - (hero_c + 0.5) * tile
-        hero_oy = s / 2 - (hero_r + 0.5) * tile
-        w = smooth((z - 0.6) / 0.4)
-        ox = hero_ox * (1 - w) + fin_ox * w
-        oy = hero_oy * (1 - w) + fin_oy * w
+        # the hero is the 2x2 torso block (rows 5-6, cols 5-6) whose shared corner IS the body centre,
+        # so the fixed point stays on the frame centre for the whole pull-back (x10, no sideways slide)
+        tile = (s / 2) * (u0 / (s / 2)) ** z
+        ox = s / 2 - 6 * tile
+        oy = s / 2 - 6 * tile                             # identical to the intro Clawd layout
         # hold bar: hops on beats 28/29/30, then settle
         if b >= 28 and b < 31:
             fr = (b - 28) % 1
@@ -112,8 +116,14 @@ class Anim2(Anim):
                 if clean >= 1.0:
                     d.rectangle([x, y, x + tile - 1, y + tile - 1], fill=C.ORANGE)
                     continue
-                name = 'chart' if (r, c) == (hero_r, hero_c) else TILE_SCENES[(ti * 5) % len(TILE_SCENES)]
-                tl = self._tile(name, t + ti * 0.13, tpx, b, with_clawd=True)
+                if (r, c) in HERO:
+                    if (r, c) != HERO[0]:
+                        continue
+                    name, st = SCHED2[-1][1], SCHED2[-1][0]           # the frame we were just watching
+                    tl = self._tile(name, t - st * self.spb + 0.3, max(2, int(math.ceil(2 * tile))), b)
+                else:
+                    name = NEAR.get((r, c)) or TILE_SCENES[(ti * 5) % len(TILE_SCENES)]
+                    tl = self._tile(name, t + ti * 0.13, tpx, b, with_clawd=True)
                 k = max(tint, clean)
                 if k > 0:
                     arr = np.asarray(tl.convert('RGB')).astype(np.float32) / 255
@@ -121,7 +131,7 @@ class Anim2(Anim):
                     tex = np.clip(np.array(C.ORANGE, np.float32) / 255 * (0.78 + 0.6 * L * (1 - clean)), 0, 1)
                     tl = Image.fromarray(((arr * (1 - k) + tex * k) * 255).astype(np.uint8)).convert('RGBA')
                     if 0.4 < tint and clean < 0.5 and tpx > 6:
-                        ImageDraw.Draw(tl).rectangle([0, 0, tpx - 1, tpx - 1], outline=(176, 92, 66, 255))
+                        ImageDraw.Draw(tl).rectangle([0, 0, tl.width - 1, tl.height - 1], outline=(176, 92, 66, 255))
                 img.alpha_composite(tl, (int(round(x)), int(round(y))))
                 ti += 1
         if self.caption and 28 <= b < 30.5:
@@ -129,6 +139,7 @@ class Anim2(Anim):
         return img
 
     def _tile(self, name, t, px, b, with_clawd=True):
+        """one achievement tile; t is the scene-local time"""
         bg = bgs.SCENES[name](t)
         bg = bgs.palette(bg, self.mono).convert('RGBA')
         big = bg.resize((360, 360), Image.NEAREST)
