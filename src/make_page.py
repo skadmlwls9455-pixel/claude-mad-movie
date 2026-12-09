@@ -78,7 +78,7 @@ def main():
     for v in C['videos']:
         cls = 'card star' if v.get('star') else 'card'
         tag = f"<span class='tag'>{esc(v['tag'])}</span>" if v.get('tag') else ''
-        cards.append(f"<div class='{cls}'><video src='animatic/{v['file']}#t=0.6' controls loop playsinline preload='metadata'></video>"
+        cards.append(f"<div class='{cls}'><video src='animatic/{v['file']}#t=4' controls loop playsinline preload='metadata'></video>"
                      f"<h4>{esc(v['name'])}{tag}</h4><p>{md_inline(v['desc'])}</p><p class='small'><code>drafts/animatic/{v['file']}</code></p></div>")
     parts.append(section('1. 시안 영상', f"<p>{md_inline(C['videos_intro'])}</p><div class='grid g2'>{''.join(cards)}</div>"))
 
