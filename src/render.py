@@ -127,7 +127,7 @@ class Anim:
     # ------------------------------------------------------------ layers
     def backdrop(self, b, t):
         sc = self.scene(b)
-        if b < 4 or sc is None:
+        if sc is None:
             return Image.new('RGBA', (self.size, self.size), BG0 + (255,)), None
         name, lab, st = sc
         return bgs.render(name, t - st * self.spb + 0.3, self.size, self.mono).convert('RGBA'), lab
