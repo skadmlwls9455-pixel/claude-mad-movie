@@ -7,7 +7,7 @@ bar 6      breakdown = calm: cuts stop, continuous zoom-out reveals the frame wa
            of a giant Clawd made of every achievement
 bar 7      the 'click' on the downbeat, poster hold, texture resolves to the clean icon
            -> last frame == first frame, so X's auto-loop is seamless
-usage: python3 render2.py <out.mp4> [--mono] [--caption WORD]
+usage: python3 render2.py <out.mp4> [--mono | --muted] [--caption WORD] [--song KEY]
 """
 import math, os, sys, argparse
 import numpy as np
@@ -35,7 +35,7 @@ class Anim2(Anim):
 
     def unit(self, b):
         x = min(max(b / 24.0, 0), 1)
-        return self.u0 * (0.62 ** x)
+        return self.u0 * (0.5 ** x)        # 60% -> 30% of frame width over bars 0-5
 
     def scene(self, b):
         b = b + self.early
@@ -130,7 +130,7 @@ class Anim2(Anim):
 
     def _tile(self, name, t, px, b, with_clawd=True):
         bg = bgs.SCENES[name](t)
-        bg = (bgs.unify(bg) if self.mono else bg).convert('RGBA')
+        bg = bgs.palette(bg, self.mono).convert('RGBA')
         big = bg.resize((360, 360), Image.NEAREST)
         # mini Clawd: same size relation as the last core frame so the hero tile matches it exactly
         self.draw_clawd(big, b, self.unit(24) * 360 / self.size, cx=180, cy=180, shadow=True)
@@ -139,10 +139,11 @@ class Anim2(Anim):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('out'); ap.add_argument('--mono', action='store_true'); ap.add_argument('--caption')
+    ap.add_argument('out'); ap.add_argument('--mono', action='store_true'); ap.add_argument('--muted', action='store_true')
+    ap.add_argument('--caption')
     ap.add_argument('--song', default='A2_chipfunk8_122')
     a = ap.parse_args()
-    A = Anim2(a.song, a.mono, a.caption)
+    A = Anim2(a.song, 'muted' if a.muted else a.mono, a.caption)
     here = os.path.dirname(os.path.abspath(__file__))
     n = A.render(a.out, os.path.join(here, '..', 'drafts', 'bgm', a.song + '.mp3'))
     print('frames', n)

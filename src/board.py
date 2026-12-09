@@ -54,13 +54,16 @@ def endings():
 
 def scenes():
     names = [n for _, n in SCHED2]
-    lab = {'space': '우주/로켓', 'terminal': '코드 ALL TESTS PASSED', 'mars': '화성 로버', 'dna': 'DNA/바이오',
-           'chalkboard': '수학 증명', 'golden_gate': '금문교 (Golden Gate Claude)', 'vending': '자판기+텅스텐 (Project Vend)',
-           'handheld': '핸드헬드 RPG (Plays…)', 'galaxy': '은하', 'atom': '원자/물리', 'datacenter': '데이터센터',
+    lab = {'space': '우주/로켓', 'terminal': '테스트 통과', 'mars': '화성 로버 경로', 'dna': 'DNA/바이오',
+           'chalkboard': '야코비안 반례', 'golden_gate': '금문교', 'vending': 'Project Vend',
+           'handheld': 'Claude Plays…', 'galaxy': '은하', 'atom': '원자/물리', 'datacenter': '데이터센터',
            'chart': '벤치마크 SOTA'}
     frames = [bgs.render(n, 1.3, 540) for n in names]
     strip(frames, [lab[n] + '\n' + n for n in names], os.path.join(OUT, 'scenes_color.png'), w=220, cols=6,
           title='업적 배경 12종 (컬러)')
+    frames = [bgs.render(n, 1.3, 540, mono='muted') for n in names]
+    strip(frames, [lab[n] + '\n' + n for n in names], os.path.join(OUT, 'scenes_muted.png'), w=220, cols=6,
+          title='업적 배경 12종 (중간안: 채도만 낮춤, 오렌지가 가장 큰 색)')
     frames = [bgs.render(n, 1.3, 540, mono=True) for n in names]
     strip(frames, [lab[n] + '\n' + n for n in names], os.path.join(OUT, 'scenes_mono.png'), w=220, cols=6,
           title='업적 배경 12종 (통일 팔레트: 오렌지는 Clawd 전용)')

@@ -207,6 +207,7 @@ class Song:
         self.n = int((self.len + tail) * SR)
         self.buses = {}
         self.kicks = []
+        self.gates = []                      # (t0, t1, period_s, duty): hard full-mix chops / dropouts
 
     def s(self, step):                       # 16th step -> seconds
         return step * self.spb / 4
@@ -257,6 +258,16 @@ class Song:
         irL /= np.sqrt((irL ** 2).sum()); irR /= np.sqrt((irR ** 2).sum())
         out[:, 0] += fftconvolve(rev_in[:, 0], irL)[: self.n] * 0.5
         out[:, 1] += fftconvolve(rev_in[:, 1], irR)[: self.n] * 0.5
+        # stutter gates / pre-drop dropouts (full mix, after fx, like a DJ gate)
+        if self.gates:
+            gg = np.ones(self.n)
+            for a, b_, per, duty in self.gates:
+                m = (t >= a) & (t < b_)
+                ph = ((t[m] - a) % per) / per if per > 0 else np.ones(m.sum())
+                gg[m] = (ph < duty).astype(float)
+            k = int(0.002 * SR)
+            gg = np.convolve(gg, np.ones(k) / k, mode='same')
+            out *= gg[:, None]
         # master: gentle glue + soft clip + normalise
         out = onepole_hp(out.T, 25).T
         pk = np.max(np.abs(out)) + 1e-9

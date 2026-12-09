@@ -145,6 +145,10 @@ def mars(t):
     for wx in (rx + 2, rx + 14, rx + 26):
         d.rectangle([wx, ry + 10, wx + 7, ry + 17], fill=(40, 40, 46))
         d.rectangle([wx + 2, ry + 12, wx + 5, ry + 15], fill=(100, 100, 110))
+    # the AI-planned route: dotted waypoints weaving between rocks ahead of the rover
+    for i, (wx, wy) in enumerate(((rx + 44, 150), (rx + 58, 142), (rx + 72, 152), (rx + 88, 144), (rx + 104, 150), (rx + 120, 141))):
+        if wx < N - 2 and (i <= int(step(t) * 8) % 7):
+            d.rectangle([wx, wy, wx + 2, wy + 2], fill=(236, 226, 200))
     # tracks
     for x in range(10, rx, 6):
         d.rectangle([x, ry + 19, x + 3, ry + 20], fill=(80, 50, 46))
@@ -152,14 +156,24 @@ def mars(t):
 
 
 def chalkboard(t):
+    """lore: 2026-07 Jacobian conjecture counterexample ('hello there the jacobian conjecture is false thanx')"""
     im, d = new((26, 30, 26))
     d.rectangle([8, 14, 172, 150], fill=(70, 56, 46))
     d.rectangle([12, 18, 168, 146], fill=(24, 48, 40))
     chalk = (215, 222, 210)
-    txt = ["E = mc²", "∑ 1/n² = π²/6", "∇·E = ρ/ε", "P ≠ NP ?", "∴ QED ■"]
-    shown = min(len(txt), 1 + int(step(t) * 6))
-    for i, s in enumerate(txt[:shown]):
-        d.text((20, 24 + i * 23), s, font=FONT11, fill=chalk)
+    # key content kept in the top third and bottom band: Clawd covers the middle
+    d.text((20, 24), "JACOBIAN", font=FONT11B, fill=chalk)
+    d.text((20, 40), "CONJECTURE", font=FONT11B, fill=chalk)
+    d.text((20, 116), "det J(F) = 1", font=FONT11, fill=(170, 186, 170))
+    d.text((20, 130), "⇒ F invertible ?", font=FONT11, fill=(170, 186, 170))
+    k = min(1.0, step(t) * 2.5)                 # the big red X draws itself
+    red = (196, 84, 84)
+    n = int(26 * k)
+    for i in range(n):
+        for w in range(3):
+            d.point((122 + i + w, 26 + i), fill=red); d.point((148 - i + w, 26 + i), fill=red)
+    if k >= 1.0:
+        d.text((134, 118), "thanx", font=FONT9, fill=(190, 200, 190))
     d.rectangle([20, 152, 60, 156], fill=(200, 200, 200)); d.rectangle([140, 152, 150, 156], fill=(240, 240, 240))
     d.rectangle([0, 156, N, N], fill=(40, 34, 30))
     return im
@@ -218,6 +232,13 @@ def vending(t):
     for i in range(6):
         d.rectangle([x0 + 63 + (i % 2) * 6, y0 + 30 + (i // 2) * 6, x0 + 66 + (i % 2) * 6, y0 + 33 + (i // 2) * 6], fill=(150, 160, 190))
     d.rectangle([x0 + 10, y0 + 118, x0 + 52, y0 + 130], fill=(16, 18, 26))
+    # 'blue blazer & red tie' on a coat hanger next to the machine
+    hx, hy = 146, 52
+    d.line([hx - 10, hy, hx, hy - 6, hx + 10, hy], fill=(170, 170, 180))
+    d.rectangle([hx - 1, hy - 10, hx + 1, hy - 6], fill=(170, 170, 180))
+    d.polygon([(hx - 12, hy), (hx + 12, hy), (hx + 14, hy + 40), (hx - 14, hy + 40)], fill=(58, 82, 140))
+    d.polygon([(hx - 4, hy), (hx + 4, hy), (hx, hy + 12)], fill=(220, 220, 225))
+    d.polygon([(hx - 2, hy + 2), (hx + 2, hy + 2), (hx + 3, hy + 22), (hx, hy + 26), (hx - 3, hy + 22)], fill=(180, 60, 60))
     blink = int(step(t) * 4) % 2
     d.text((x0 + 4, y0 - 14), "TUNGSTEN", font=FONT9, fill=(200, 200, 220) if blink else (120, 120, 150))
     return im
@@ -239,7 +260,7 @@ def handheld(t):
     hy = 100 - int(step(t) * 6) % 3 * 12
     d.rectangle([80, hy, 88, hy + 10], fill=p[0]); d.rectangle([81, hy + 2, 87, hy + 5], fill=p[3])
     d.rectangle([6, 134, 174, 174], fill=p[3], outline=p[0], width=2)
-    s = "Claude is exploring..."
+    s = "CLAUDE is thinking..."
     n = min(len(s), int(step(t) * 30))
     d.text((12, 142), s[:n], font=FONT9, fill=p[0])
     if int(step(t) * 3) % 2: d.polygon([(162, 162), (168, 162), (165, 166)], fill=p[0])
@@ -345,8 +366,20 @@ def unify(im, ramp=MONO_RAMP, th=MONO_TH):
     return Image.fromarray(pal[idx])
 
 
+def mute(im, sat=0.45, dark=0.92):
+    """middle ground: keep each scene's hue identity but pull saturation down so orange stays the loudest colour"""
+    import numpy as np
+    a = np.asarray(im).astype(np.float32)
+    L = (a * [0.3, 0.59, 0.11]).sum(2, keepdims=True)
+    return Image.fromarray(np.clip((L + (a - L) * sat) * dark, 0, 255).astype(np.uint8))
+
+
+def palette(im, mode=False):
+    """mode: False = full colour, 'muted' = desaturated, True = unified mono ramp."""
+    if mode == 'muted':
+        return mute(im)
+    return unify(im) if mode else im
+
+
 def render(name, t, size=1080, mono=False):
-    im = SCENES[name](t)
-    if mono:
-        im = unify(im)
-    return im.resize((size, size), Image.NEAREST)
+    return palette(SCENES[name](t), mono).resize((size, size), Image.NEAREST)

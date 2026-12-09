@@ -69,9 +69,14 @@ class Anim:
     def pose(self, b):
         """returns rows, anchor, extras, dy_units"""
         if b < 4:   # intro: Clawd 'plays' the motif with its arms
-            notes = [0, .75, 1, 1.75, 2.5, 2.75, 3, 3.5]
-            seq = [('up', 'mid'), ('mid', 'up'), ('up', 'up'), ('up', 'mid'), ('mid', 'up'), ('up', 'mid'),
-                   ('low', 'low'), ('low', 'low')]
+            notes = getattr(self.S, 'intro_hits', None)
+            if notes:   # song-defined hook hits: alternate arms, both up on the pickup, crouch on the last
+                seq = [('up', 'mid') if i % 2 == 0 else ('mid', 'up') for i in range(len(notes) - 2)]
+                seq += [('up', 'up'), ('low', 'low')]
+            else:
+                notes = [0, .75, 1, 1.75, 2.5, 2.75, 3, 3.5]
+                seq = [('up', 'mid'), ('mid', 'up'), ('up', 'up'), ('up', 'mid'), ('mid', 'up'), ('up', 'mid'),
+                       ('low', 'low'), ('low', 'low')]
             i = max([k for k, n in enumerate(notes) if n <= b] or [0])
             al, ar = seq[i]
             legs = 'squat' if b >= 3.5 else 'stand'
@@ -207,7 +212,7 @@ class Anim:
 
     def _tile(self, name, t, px, b, with_clawd=True):
         bg = bgs.SCENES[name](t)
-        bg = (bgs.unify(bg) if self.mono else bg).convert('RGBA')
+        bg = bgs.palette(bg, self.mono).convert('RGBA')
         if with_clawd:
             big = bg.resize((360, 360), Image.NEAREST)
             self.draw_clawd(big, b, self.u1 * 360 / self.size, cx=180, cy=180, shadow=True)
