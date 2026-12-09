@@ -127,6 +127,21 @@ def hooks():
     im.save(os.path.join(OUT, 'hooks.png'))
 
 
+def b2_timeline():
+    from render3 import Anim3
+    A = Anim3()
+    pts = [(0, '0.0s · f0', '질감 포스터 = 썸네일'), (1, '0.03s · 드롭', '질감 벗겨짐 + 양팔 업'),
+           (14, '0.5s', '오타 수정 (Helo → Hello)'), (29, '1.0s', '게임기'), (89, '3.0s', '칠판: 야코비안'),
+           (149, '5.0s', '원자'), (179, '6.0s · 피크', '1박마다 컷 + 두 배속'), (224, '7.5s', '은하 (마지막 컷)'),
+           (254, '8.5s · 풀백', '정중앙 ×5.6, 사다리꼴'), (276, '9.2s', '타일 = 업적, 주황 줄눈'),
+           (299, '10.0s · 딸깍', '주황으로 + 양팔 업'), (359, '12.0s · 끝', '= f0 (픽셀 동일)')]
+    frames, labels = [], []
+    for f, a, c in pts:
+        frames.append(A.frame_at(f)); labels.append(f'{a}\n{c}')
+    strip(frames, labels, os.path.join(OUT, 'b2_timeline.png'), w=260, cols=6,
+          title="B' · 6마디 12.0초 · 120 BPM (BGM A 루프 편곡) · 드롭에서 시작, 은하까지")
+
+
 if __name__ == '__main__':
-    v2_timeline(); endings(); scenes(); moves(); hooks()
+    v2_timeline(); b2_timeline(); endings(); scenes(); moves(); hooks()
     print('ok')
