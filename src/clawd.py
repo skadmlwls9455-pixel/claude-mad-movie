@@ -83,6 +83,11 @@ def front(arm_l='mid', arm_r='mid', legs='stand', eyes='open', torso_h=6):
             rows = 1
         if legs == 'step_r' and c in legcols_r:
             rows = 1
+        # 4-leg tap: body frozen, outer pair (tap_a) or inner pair (tap_b) lifted one row
+        if legs == 'tap_a' and c in (legcols_l[0], legcols_r[1]):
+            rows = 1
+        if legs == 'tap_b' and c in (legcols_l[1], legcols_r[0]):
+            rows = 1
         for r in range(lr0, lr0 + rows):
             g[r][c] = 'O'
     anchor = lr0 + leg_rows          # feet line

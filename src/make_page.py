@@ -39,6 +39,7 @@ p,li{color:#dcdad2}
 .grid{display:grid;gap:16px}
 .g2{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
 .g3{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.g4{grid-template-columns:repeat(4,1fr)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
 .card h4{margin:2px 0 6px;font-size:15px}
 .card p{margin:4px 0 0;font-size:14px;color:var(--muted)}
@@ -97,9 +98,10 @@ def main():
     parts.append(section('3. 오리지널 BGM 스케치', f"<p>{md_inline(C['music_intro'])}</p><div class='grid g2'>{''.join(cards)}</div>"))
 
     # pack
-    p = (f"<p>{md_inline(C['pack_intro'])}</p><div class='grid g3'>"
+    p = (f"<p>{md_inline(C['pack_intro'])}</p><div class='grid g4'>"
          f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-dance-128.gif', 'image/gif')}'><h4>128px 댄스 이모지</h4><p>투명 GIF, 슬랙·디스코드용</p></div>"
          f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-spin-128.gif', 'image/gif')}'><h4>128px 회전 이모지</h4><p>clawd-emotes-skill의 정면·3/4·측면·후면 포즈 순서를 따름</p></div>"
+         f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-tap-128.gif', 'image/gif')}'><h4>128px 4족 탭 (시그니처 후보)</h4><p>몸·얼굴은 무표정하게 정지, 다리 4개만 16분으로 번갈아 탭. 악센트에 집게 펌프</p></div>"
          f"<div class='card'><img class='full' style='background:#3b4f6e' src='{b64('pack/clawd-victory-sticker.png')}'><h4>승리 포즈 스티커</h4><p>정지 프레임 하나로 리액션 짤이 되게</p></div></div>")
     parts.append(section('4. 배포 팩 시안', p))
 

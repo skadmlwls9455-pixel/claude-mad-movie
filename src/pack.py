@@ -25,6 +25,20 @@ def emoji_dance(path, bpm=130):
     save_gif(frames, path, ms)
 
 
+def emoji_tap(path, bpm=122):
+    """signature '4-leg tap': deadpan face and frozen body, legs alternate every 16th,
+    claw pumps on the 3-3-4-3-3 accents (steps 3, 6, 10, 13)"""
+    seq = []
+    for st in range(16):
+        legs = 'tap_a' if st % 2 == 0 else 'tap_b'
+        al = ar = 'mid'
+        if st in (3, 6, 10, 13):
+            al, ar = ('up', 'mid') if st in (3, 10) else ('mid', 'up')
+        r, a, e = C.front(al, ar, legs, 'open'); seq.append((r, a, e, 0.0))
+    frames = [frame(*s) for s in seq]
+    save_gif(frames, path, int(round(60000 / bpm / 4)))
+
+
 def emoji_spin(path):
     frames = []
     for r, a, e in C.spin_frames():
@@ -59,5 +73,6 @@ def sticker(path, size=512):
 if __name__ == '__main__':
     emoji_dance(os.path.join(OUT, 'clawd-dance-128.gif'))
     emoji_spin(os.path.join(OUT, 'clawd-spin-128.gif'))
+    emoji_tap(os.path.join(OUT, 'clawd-tap-128.gif'))
     sticker(os.path.join(OUT, 'clawd-victory-sticker.png'))
     print('ok')
