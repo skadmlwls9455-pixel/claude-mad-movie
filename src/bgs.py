@@ -4,10 +4,19 @@ Colour rule: backdrops stay dark and luminance-matched so the orange Clawd is th
 accent and beat-cuts never read as luminance flashes.  palette(im, 'hue', name) grades every
 scene onto its own isoluminant hue family (HUE) so that, with the sound off, each cut is still
 a visible colour change (critique 20, H2) while window luminance stays <= 0.10.
+Legibility rule (B-prime review, round 2): large fields stay dark (frame mean Y 0.01-0.05) but
+line art, key text and each scene's identifying object are drawn at PIL luminance >= 225, which
+the 'hue' ramps map to WCAG relative luminance 0.30-0.42 (>= 4.5:1 against the dark field).
+
+Layout rule: Clawd stands in the middle of the canvas (CLAWD_BOX), so every scene's identifying
+object sits beside him (left / right margin, top or bottom band), never behind him.
 
 Motion rule (critique 21, B3/B8): every scene animates on 10 fps steps (3 frames at 30 fps,
 2 at 20 fps, 5 per beat at 120 BPM); moving elements travel about 1 art pixel per step
 (<= 60 px/s at 1080); blinking elements are tiny and toggle at <= 3 Hz.
+
+tile(name, px) is the simplified mosaic tile for the giant Clawd: the scene's dark hue swatch
+plus one bright centred pixel-art icon.
 """
 from PIL import Image, ImageDraw, ImageFont
 import math, random, os
@@ -19,11 +28,21 @@ FONT9 = ImageFont.truetype(os.path.join(HERE, 'fonts', 'Galmuri9.ttf'), 10)
 FONT11 = ImageFont.truetype(os.path.join(HERE, 'fonts', 'Galmuri11.ttf'), 12)
 FONT11B = ImageFont.truetype(os.path.join(HERE, 'fonts', 'Galmuri11-Bold.ttf'), 12)
 IVORY = (240, 238, 230)
+LIT = (236, 236, 228)        # key text / line art: PIL L ~235 -> relative luminance ~0.36 in 'hue'
 FPS = 10                     # animation step rate for every scene
+
+# Clawd's body box (art px, x0, y0, x1, y1) at the moment each B-prime scene appears (render3: 48 -> 25
+# px per art unit, centred, raised-arm head-room included; he bobs about 1 unit).  Layout reference.
+CLAWD_BOX = {
+    'typo': (42, 42, 138, 122), 'vending': (46, 47, 134, 120), 'handheld': (50, 53, 130, 120),
+    'dna': (53, 57, 127, 120), 'chalkboard': (56, 61, 124, 117), 'atom': (59, 64, 121, 116),
+    'chart': (61, 66, 119, 114), 'space': (63, 67, 117, 112), 'mars': (63, 67, 117, 112),
+    'galaxy': (63, 67, 117, 112),
+}
 
 # accent keys: scenes draw these exact colours; palette 'hue' swaps them for the scene's accent
 # (everything else is graded onto the scene's hue ramp)
-RED = (196, 84, 84)          # chalkboard X, typo '-' line
+RED = (196, 84, 84)          # typo: '-' line text and '1 deletion(-)'
 TIE = (180, 60, 60)          # vending: the red tie
 METAL = (150, 154, 166)      # vending: tungsten cubes
 METAL_HI = (200, 204, 214)
@@ -33,11 +52,42 @@ SMOKE = (138, 140, 158)      # space: smoke column (ivory-grey in 'hue')
 SMOKE_DK = (96, 100, 124)
 BRIDGE = (150, 66, 62)       # golden gate
 BRIDGE_DK = (110, 56, 60)
-ADD_HI = (90, 170, 110)      # typo: the inserted character highlight
-ADD = (190, 240, 200)        # typo: '+' line text and the result line (~Clawd's luminance in 'hue', not above)
+ADD_HI = (176, 250, 190)     # typo: the inserted character's highlight block (dark letter on it)
+ADD = (204, 250, 214)        # typo: '+' line text and the result lines (PIL L ~233)
 ADD_BG = (22, 54, 36)
 DEL_BG = (52, 26, 32)        # typo: '-' line background
+OK_BG = (20, 44, 32)         # typo: result panel
 WOOD = (70, 56, 46)          # chalkboard frame
+STAMP = (100, 190, 110)      # chalkboard: the QED stamp (stays green in 'hue')
+
+# key text per scene: label -> (x, y, text, font).  The scenes draw exactly these, and the
+# legibility check (scratchpad bgs_gates.py) measures their local WCAG contrast.
+_HX = 8 + int(FONT11.getlength("+ Hel"))          # typo: the one inserted character
+KEY_TEXT = {
+    'typo': {
+        '- Helo, world!': (8, 0, "- Helo, world!", FONT11),
+        '+ Hel': (8, 13, "+ Hel", FONT11),
+        'l (inserted)': (_HX, 13, "l", FONT11),
+        'o, world!': (_HX + int(FONT11.getlength("l")), 13, "o, world!", FONT11),
+        '1 file changed,': (18, 125, "1 file changed,", FONT9),
+        '1 insertion(+),': (18, 137, "1 insertion(+),", FONT9),
+        '1 deletion(-)': (18 + int(FONT9.getlength("1 insertion(+), ")), 137, "1 deletion(-)", FONT9),
+    },
+    'vending': {'TUNGSTEN': (131, 4, "TUNGSTEN", FONT9)},
+    'handheld': {'CLAUDE is thinking...': (12, 143, "CLAUDE is thinking...", FONT9)},
+    'chalkboard': {
+        'JACOBIAN': (12, 8, "JACOBIAN", FONT11B),
+        'CONJECTURE': (12, 23, "CONJECTURE", FONT11B),
+        'QED': (135, 12, "QED", FONT11B),
+        'thanx': (138, 37, "thanx", FONT9),
+    },
+    'chart': {'SOTA': (155, 17, "SOTA", FONT9)},     # at full bar height; it rides on the bar: see chart()
+}
+
+
+def _text(d, name, label, fill, dy=0):
+    x, y, s, f = KEY_TEXT[name][label]
+    d.text((x, y + dy), s, font=f, fill=fill)
 
 
 def step(t, fps=FPS):
@@ -93,7 +143,7 @@ def space(t):
     cx, cy, r = 34, 34, 16
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(78, 98, 150))
     d.ellipse([cx - r + 5, cy - r, cx + r, cy + r - 5], fill=(98, 122, 178))
-    d.line([cx - 27, cy + 6, cx + 27, cy - 6], fill=(170, 180, 210), width=2)
+    d.line([cx - 27, cy + 6, cx + 27, cy - 6], fill=(200, 210, 236), width=2)
     # moon surface + launch pad
     d.ellipse([-60, 150, 240, 260], fill=(52, 58, 84))
     for x, y, r in ((30, 166, 6), (90, 172, 4), (120, 164, 5)):
@@ -115,8 +165,8 @@ def space(t):
         r = 7 if abs(dx) > 10 else 8
         d.ellipse([rx + dx - r + 2, base - r + 3, rx + dx + r + 2, base + r + 3], fill=smoke_dk)
         d.ellipse([rx + dx - r, base - r + 2, rx + dx + r, base + r + 2], fill=smoke)
-    d.rectangle([rx - 3, ry - 12, rx + 3, ry + 6], fill=IVORY)
-    d.polygon([(rx - 3, ry - 12), (rx + 3, ry - 12), (rx, ry - 18)], fill=(180, 190, 220))
+    d.rectangle([rx - 3, ry - 12, rx + 3, ry + 6], fill=(250, 250, 246))
+    d.polygon([(rx - 3, ry - 12), (rx + 3, ry - 12), (rx, ry - 18)], fill=(236, 240, 250))
     d.rectangle([rx - 6, ry + 2, rx - 4, ry + 8], fill=(150, 160, 200)); d.rectangle([rx + 4, ry + 2, rx + 6, ry + 8], fill=(150, 160, 200))
     d.rectangle([rx - 1, ry - 7, rx + 1, ry - 5], fill=(60, 90, 160))
     fl = 5 + tick(t) % 2 * 2                      # tiny flame flicker (< 0.1% of the frame)
@@ -170,59 +220,71 @@ def terminal(t):
 def typo(t):
     """the most trivial achievement: a one-character typo fix, celebrated like a moon landing.
     Key text sits in the top band (y < 27, above even Clawd's raised arms at the largest size)
-    and the bottom band (y > 132): Clawd covers the middle."""
+    and the bottom band (y >= 124, below his feet): Clawd covers the middle."""
     im, d = new((14, 20, 22))
     bands(d, (10, 16, 18), (22, 34, 36), 5)
     d.rectangle([3, -1, 176, 177], fill=(24, 28, 30), outline=(70, 80, 84))
     # the diff
     d.rectangle([4, 1, 175, 13], fill=DEL_BG)
-    d.text((8, 0), "- Helo, world!", font=FONT11, fill=RED)
+    _text(d, 'typo', '- Helo, world!', RED)
     d.rectangle([4, 14, 175, 26], fill=ADD_BG)
-    hx = 8 + int(FONT11.getlength("+ Hel"))
+    hx, _, _, _ = KEY_TEXT['typo']['l (inserted)']
     hw = int(FONT11.getlength("l"))
     d.rectangle([hx - 2, 14, hx + hw + 1, 26], fill=ADD_HI)            # the one inserted character
-    d.text((8, 13), "+ Hello, world!", font=FONT11, fill=ADD)
-    d.text((hx, 13), "l", font=FONT11, fill=(14, 30, 20))
+    _text(d, 'typo', '+ Hel', ADD)
+    _text(d, 'typo', 'l (inserted)', (14, 30, 20))
+    _text(d, 'typo', 'o, world!', ADD)
     # dim context lines (mostly behind Clawd; texture for the margins)
-    for row, segs in enumerate(_code_lines(3, 12, ((62, 70, 74), (54, 62, 70), (70, 76, 80)))):
+    for row, segs in enumerate(_code_lines(3, 11, ((62, 70, 74), (54, 62, 70), (70, 76, 80)))):
         y = 32 + row * 8
         for x, w, c in segs:
             if 8 + x + w < 170:
                 d.rectangle([8 + x, y, 8 + x + w, y + 3], fill=c)
-    # the result
-    d.rectangle([4, 132, 175, 146], fill=(20, 44, 32))
-    check(d, 8, 137, ADD)
-    d.text((18, 135), "1 file changed, 1 insertion(+)", font=FONT9, fill=ADD)
-    grey = (170, 176, 176)
-    d.text((8, 149), "$ git push", font=FONT9, fill=grey)
-    d.text((8, 162), "$", font=FONT9, fill=grey)
+    # the result, as git prints it for a '-'/'+' pair (two lines so it stays legible at 1080)
+    d.rectangle([4, 124, 175, 150], fill=OK_BG)
+    check(d, 8, 129, ADD)
+    _text(d, 'typo', '1 file changed,', ADD)
+    _text(d, 'typo', '1 insertion(+),', ADD)
+    _text(d, 'typo', '1 deletion(-)', RED)
+    grey = (200, 206, 206)
+    d.text((8, 152), "$ git push", font=FONT9, fill=grey)
+    d.text((8, 165), "$", font=FONT9, fill=grey)
     if tick(t) // 3 % 2:                                     # cursor, ~1.7 Hz, 45 px
-        d.rectangle([16, 163, 20, 171], fill=grey)
+        d.rectangle([16, 166, 20, 174], fill=grey)
     return im
 
 
 def dna(t):
+    """the helix on the left margin (a dim one on the right for balance); both scroll up 1 art px per step"""
     im, d = new((10, 26, 32))
     bands(d, (8, 20, 28), (16, 44, 52), 6)
-    off = tick(t)                         # the helix translates up 1 art px per step (reads as a turn)
-    for yw in range(off - 6, off + N + 6):
-        if yw % 3:
-            continue
-        y = yw - off
-        a = yw * 0.07
-        x1 = 90 + math.sin(a) * 34; x2 = 90 + math.sin(a + math.pi) * 34
-        z1 = math.cos(a)
-        if yw % 9 == 0:
-            d.line([x1, y, x2, y], fill=(60, 110, 118), width=1)
-        c1 = (130, 210, 210) if z1 > 0 else (70, 130, 140)
-        c2 = (160, 170, 230) if z1 <= 0 else (90, 100, 160)
-        d.rectangle([x1 - 2, y - 1, x1 + 2, y + 1], fill=c1)
-        d.rectangle([x2 - 2, y - 1, x2 + 2, y + 1], fill=c2)
     stars(d, t, 3, 30, cols=((120, 200, 200), (40, 80, 90)))
+    off = tick(t)
+    for cx, amp, lit in ((27, 18, True), (157, 11, False)):
+        rung = (120, 190, 190) if lit else (50, 90, 98)
+        front = (214, 252, 248) if lit else (96, 150, 156)
+        front2 = (226, 236, 255) if lit else (110, 120, 170)
+        back = (80, 140, 150) if lit else (40, 74, 84)
+        back2 = (96, 104, 170) if lit else (46, 52, 92)
+        for yw in range(off - 6, off + N + 6):
+            if yw % 3:
+                continue
+            y = yw - off
+            a = yw * (0.09 if lit else 0.12)
+            x1 = cx + math.sin(a) * amp; x2 = cx + math.sin(a + math.pi) * amp
+            z1 = math.cos(a)
+            if yw % 9 == 0:
+                d.line([x1, y, x2, y], fill=rung, width=1)
+            c1 = front if z1 > 0 else back
+            c2 = front2 if z1 <= 0 else back2
+            w = 2 if lit else 1
+            d.rectangle([x1 - w, y - 1, x1 + w, y + 1], fill=c1)
+            d.rectangle([x2 - w, y - 1, x2 + w, y + 1], fill=c2)
     return im
 
 
 def mars(t):
+    """the rover drives in from the left margin (Clawd covers the middle)"""
     im, d = new((40, 26, 40))
     bands(d, (24, 16, 34), (70, 46, 58), 6, 0, 110)
     stars(d, t, 4, 25, cols=((220, 200, 220), (90, 70, 90)), area=(0, 0, N, 60))
@@ -230,48 +292,52 @@ def mars(t):
     d.polygon([(0, 110), (40, 84), (70, 100), (110, 78), (150, 98), (180, 88), (180, 120), (0, 120)], fill=(66, 42, 46))
     d.rectangle([0, 110, N, N], fill=(80, 50, 46))
     bands(d, (80, 50, 46), (52, 34, 36), 4, 110, N)
-    for x, y in ((20, 150), (60, 170), (140, 160), (170, 140)):
+    for x, y in ((20, 160), (60, 170), (140, 160), (170, 140)):
         d.rectangle([x, y, x + 5, y + 2], fill=(130, 84, 74))
     # rover drives right, 1 art px per step
-    rx = 40 + tick(t) % 60; ry = 128
-    d.rectangle([rx, ry, rx + 34, ry + 10], fill=(190, 190, 200))
+    rx = 6 + tick(t) % 60; ry = 128
+    body = (232, 232, 236)
+    d.rectangle([rx, ry, rx + 34, ry + 10], fill=body)
+    d.rectangle([rx, ry + 8, rx + 34, ry + 10], fill=(150, 150, 160))
     d.rectangle([rx + 2, ry - 4, rx + 32, ry], fill=(80, 90, 130))  # solar panel
-    d.rectangle([rx + 24, ry - 20, rx + 26, ry], fill=(170, 170, 180))
-    d.rectangle([rx + 20, ry - 26, rx + 31, ry - 20], fill=(200, 200, 210))
+    d.rectangle([rx + 2, ry - 4, rx + 32, ry - 4], fill=(170, 180, 220))
+    d.rectangle([rx + 24, ry - 20, rx + 26, ry], fill=(200, 200, 210))
+    d.rectangle([rx + 20, ry - 26, rx + 31, ry - 20], fill=body)
     d.rectangle([rx + 27, ry - 24, rx + 29, ry - 22], fill=(40, 40, 60))
     for wx in (rx + 2, rx + 14, rx + 26):
         d.rectangle([wx, ry + 10, wx + 7, ry + 17], fill=(40, 40, 46))
-        d.rectangle([wx + 2, ry + 12, wx + 5, ry + 15], fill=(100, 100, 110))
+        d.rectangle([wx + 2, ry + 12, wx + 5, ry + 15], fill=(190, 190, 200))
     # the AI-planned route: dotted waypoints weaving between rocks ahead of the rover
     for i, (wx, wy) in enumerate(((rx + 44, 150), (rx + 58, 142), (rx + 72, 152), (rx + 88, 144), (rx + 104, 150), (rx + 120, 141))):
         if wx < N - 2 and (i <= tick(t) // 2 % 7):
-            d.rectangle([wx, wy, wx + 2, wy + 2], fill=(236, 226, 200))
+            d.rectangle([wx, wy, wx + 2, wy + 2], fill=(244, 238, 220))
     # tracks
-    for x in range(10, rx, 6):
-        d.rectangle([x, ry + 19, x + 3, ry + 20], fill=(80, 50, 46))
+    for x in range(0, rx, 6):
+        d.rectangle([x, ry + 19, x + 3, ry + 20], fill=(110, 70, 60))
     return im
 
 
 def chalkboard(t):
-    """lore: 2026-07 Jacobian conjecture counterexample ('hello there the jacobian conjecture is false thanx')"""
-    im, d = new((26, 30, 26))
-    d.rectangle([8, 14, 172, 150], fill=WOOD)
-    d.rectangle([12, 18, 168, 146], fill=(24, 48, 40))
-    chalk = (215, 222, 210)
-    # key content kept in the top third and bottom band: Clawd covers the middle
-    d.text((20, 24), "JACOBIAN", font=FONT11B, fill=chalk)
-    d.text((20, 40), "CONJECTURE", font=FONT11B, fill=chalk)
-    d.text((20, 116), "det J(F) = 1", font=FONT11, fill=(170, 186, 170))
-    d.text((20, 130), "⇒ F invertible ?", font=FONT11, fill=(170, 186, 170))
-    n = min(26, 8 + 2 * tick(t))                # the big red X draws itself, 2 px per step (done by 0.9 s)
-    k = n / 26.0
-    for i in range(n):
-        for w in range(3):
-            d.point((122 + i + w, 26 + i), fill=RED); d.point((148 - i + w, 26 + i), fill=RED)
-    if k >= 1.0:
-        d.text((134, 118), "thanx", font=FONT9, fill=(190, 200, 190))
-    d.rectangle([20, 152, 60, 156], fill=(200, 200, 200)); d.rectangle([140, 152, 150, 156], fill=(240, 240, 240))
-    d.rectangle([0, 156, N, N], fill=(40, 34, 30))
+    """lore: 2026-07 Jacobian conjecture counterexample ('hello there the jacobian conjecture is false thanx').
+    Title in the top band, formula in the bottom band, a 'QED' stamp lands top-right on the second beat
+    (one frame, no stroke animation)."""
+    im, d = new((34, 26, 20))
+    d.rectangle([2, 2, 177, 160], fill=WOOD)
+    d.rectangle([6, 6, 173, 156], fill=(40, 30, 22))
+    for x, y, w in ((30, 60, 30), (120, 90, 36), (20, 100, 24), (130, 140, 30)):   # faint chalk smudges
+        d.rectangle([x, y, x + w, y + 5], fill=(50, 40, 32))
+    chalk = LIT
+    _text(d, 'chalkboard', 'JACOBIAN', chalk)
+    _text(d, 'chalkboard', 'CONJECTURE', chalk)
+    d.text((12, 124), "det J(F) = 1", font=FONT11, fill=(226, 224, 214))
+    d.text((12, 139), "⇒ F invertible ?", font=FONT11, fill=(226, 224, 214))
+    if tick(t) >= 8:                            # the stamp lands on the scene's second beat (t 0.8)
+        d.rectangle([125, 7, 169, 33], outline=STAMP, width=2)
+        d.rectangle([129, 11, 165, 29], outline=STAMP, width=1)
+        _text(d, 'chalkboard', 'QED', STAMP)
+        _text(d, 'chalkboard', 'thanx', chalk)
+    d.rectangle([22, 157, 44, 159], fill=(236, 236, 230)); d.rectangle([140, 157, 148, 159], fill=(236, 236, 230))
+    d.rectangle([0, 161, N, N], fill=(30, 24, 20))
     return im
 
 
@@ -309,119 +375,142 @@ def golden_gate(t):
 
 
 def vending(t):
+    """the machine stands on the right margin, the blazer & tie hang on the left; Clawd in between"""
     im, d = new((26, 22, 40))
     bands(d, (22, 18, 36), (44, 36, 66), 6)
-    d.rectangle([0, 160, N, N], fill=(34, 30, 48))
-    x0, y0 = 50, 20
-    d.rectangle([x0, y0, x0 + 80, y0 + 142], fill=(70, 86, 120), outline=(110, 126, 160))
-    d.rectangle([x0 + 6, y0 + 8, x0 + 56, y0 + 112], fill=(24, 30, 44))
+    d.rectangle([0, 164, N, N], fill=(34, 30, 48))
+    x0, x1, y0, y1 = 135, 178, 22, 164
+    d.rectangle([x0, y0, x1, y1], fill=(70, 86, 120), outline=(150, 166, 200))
+    d.rectangle([x0 + 3, y0 + 6, x0 + 29, y0 + 104], fill=(24, 30, 44))          # glass
     cols = [(120, 170, 200), (160, 140, 200), (130, 190, 160)]
     for r in range(4):
-        for c in range(3):
-            cx = x0 + 10 + c * 16; cy = y0 + 14 + r * 25
+        for c in range(2):
+            cx = x0 + 6 + c * 12; cy = y0 + 9 + r * 24
             if r == 2:   # the tungsten cubes
-                d.rectangle([cx, cy + 6, cx + 10, cy + 16], fill=METAL)
-                d.rectangle([cx, cy + 6, cx + 10, cy + 8], fill=METAL_HI)
+                d.rectangle([cx, cy + 6, cx + 8, cy + 14], fill=METAL)
+                d.rectangle([cx, cy + 6, cx + 8, cy + 8], fill=METAL_HI)
             else:
-                d.rectangle([cx + 2, cy + 2, cx + 8, cy + 16], fill=cols[(r + c) % 3])
-            d.rectangle([x0 + 6, cy + 18, x0 + 56, cy + 19], fill=(90, 100, 120))
-    d.rectangle([x0 + 62, y0 + 10, x0 + 74, y0 + 24], fill=(30, 40, 50))
-    d.text((x0 + 63, y0 + 12), "$", font=FONT9, fill=(150, 220, 170))
+                d.rectangle([cx + 1, cy + 2, cx + 6, cy + 14], fill=cols[(r + c) % 3])
+            d.rectangle([x0 + 3, cy + 16, x0 + 29, cy + 17], fill=(90, 100, 120))
+    d.rectangle([x0 + 32, y0 + 8, x0 + 41, y0 + 20], fill=(30, 40, 50))
+    d.text((x0 + 34, y0 + 9), "$", font=FONT9, fill=(170, 236, 190))
     for i in range(6):
-        d.rectangle([x0 + 63 + (i % 2) * 6, y0 + 30 + (i // 2) * 6, x0 + 66 + (i % 2) * 6, y0 + 33 + (i // 2) * 6], fill=(150, 160, 190))
-    d.rectangle([x0 + 10, y0 + 118, x0 + 52, y0 + 130], fill=(16, 18, 26))
-    # 'blue blazer & red tie' on a coat hanger next to the machine
-    hx, hy = 146, 52
-    d.line([hx - 10, hy, hx, hy - 6, hx + 10, hy], fill=(170, 170, 180))
-    d.rectangle([hx - 1, hy - 10, hx + 1, hy - 6], fill=(170, 170, 180))
+        d.rectangle([x0 + 33 + (i % 2) * 5, y0 + 26 + (i // 2) * 5, x0 + 35 + (i % 2) * 5, y0 + 28 + (i // 2) * 5], fill=(150, 160, 190))
+    if tick(t) // 3 % 2:                        # coin-slot LED, ~1.7 Hz, 4 px
+        d.rectangle([x0 + 36, y0 + 44, x0 + 37, y0 + 45], fill=(170, 236, 190))
+    d.rectangle([x0 + 3, y0 + 112, x0 + 29, y0 + 126], fill=(16, 18, 26))        # tray, one cube dispensed
+    d.rectangle([x0 + 12, y0 + 118, x0 + 19, y0 + 125], fill=METAL)
+    d.rectangle([x0 + 12, y0 + 118, x0 + 19, y0 + 119], fill=METAL_HI)
+    # the sign, steady (no blinking word)
+    d.rectangle([129, 2, 179, 16], fill=(30, 26, 50))
+    _text(d, 'vending', 'TUNGSTEN', LIT)
+    # 'blue blazer & red tie' on a coat hanger, left margin
+    hx, hy = 24, 56
+    d.line([hx - 10, hy, hx, hy - 6, hx + 10, hy], fill=(200, 200, 210))
+    d.rectangle([hx - 1, hy - 10, hx + 1, hy - 6], fill=(200, 200, 210))
     d.polygon([(hx - 12, hy), (hx + 12, hy), (hx + 14, hy + 40), (hx - 14, hy + 40)], fill=(58, 82, 140))
-    d.polygon([(hx - 4, hy), (hx + 4, hy), (hx, hy + 12)], fill=(220, 220, 225))
+    d.polygon([(hx - 4, hy), (hx + 4, hy), (hx, hy + 12)], fill=(236, 236, 240))
     d.polygon([(hx - 2, hy + 2), (hx + 2, hy + 2), (hx + 3, hy + 22), (hx, hy + 26), (hx - 3, hy + 22)], fill=TIE)
-    blink = tick(t) // 3 % 2                    # ~1.7 Hz, ~1.5% of the frame
-    d.text((x0 + 4, y0 - 14), "TUNGSTEN", font=FONT9, fill=(200, 200, 220) if blink else (120, 120, 150))
     return im
 
 
 def handheld(t):
-    p = [(10, 30, 20), (24, 52, 34), (52, 84, 50), (104, 128, 76)]   # dim 4-shade green
+    """Game Boy overworld: house top-right, the path down the right margin, the dialogue box in the
+    bottom band (dark box, lit text)"""
+    p = [(10, 30, 20), (24, 52, 34), (52, 84, 50), (104, 128, 76), (220, 244, 170)]   # 4 dim shades + lit
     im, d = new(p[0])
     for y in range(0, N, 12):
         for x in range(0, N, 12):
             d.rectangle([x, y, x + 11, y + 11], fill=p[1])
             if (x // 12 + y // 12) % 3 == 0:
                 d.point((x + 3, y + 4), fill=p[2]); d.point((x + 7, y + 8), fill=p[2])
-    d.rectangle([72, 0, 96, 130], fill=p[2])
-    for tx, ty in ((20, 20), (130, 30), (24, 80), (140, 90), (40, 40)):
-        d.ellipse([tx, ty, tx + 18, ty + 18], fill=p[0]); d.ellipse([tx + 3, ty + 2, tx + 14, ty + 12], fill=p[2])
-    d.rectangle([110, 50, 150, 76], fill=p[3]); d.polygon([(106, 50), (130, 34), (154, 50)], fill=p[0])
-    d.rectangle([126, 64, 134, 76], fill=p[0])
-    hy = 100 - tick(t) % 36                     # the player walks up the path, 1 art px per step
-    d.rectangle([80, hy, 88, hy + 10], fill=p[0]); d.rectangle([81, hy + 2, 87, hy + 5], fill=p[3])
-    d.rectangle([6, 134, 174, 174], fill=p[3], outline=p[0], width=2)
-    s = "CLAUDE is thinking..."
+    d.rectangle([140, 44, 154, 132], fill=p[2])                                  # the path
+    for tx, ty in ((4, 6), (28, 22), (6, 50), (24, 84), (6, 112), (60, 8), (160, 70), (158, 104)):
+        d.ellipse([tx, ty, tx + 18, ty + 18], fill=p[0]); d.ellipse([tx + 3, ty + 2, tx + 14, ty + 12], fill=p[3])
+    d.rectangle([127, 20, 167, 44], fill=p[3], outline=p[4])                      # the house
+    d.polygon([(122, 21), (147, 4), (172, 21)], fill=p[0], outline=p[4])
+    d.rectangle([143, 31, 151, 44], fill=p[0], outline=p[4])
+    d.rectangle([131, 26, 137, 31], fill=p[4]); d.rectangle([157, 26, 163, 31], fill=p[4])
+    hy = 120 - tick(t) % 72                     # the player walks up the path, 1 art px per step
+    d.rectangle([143, hy, 151, hy + 10], fill=p[0]); d.rectangle([144, hy + 2, 150, hy + 5], fill=p[4])
+    d.rectangle([4, 134, 176, 176], fill=p[0], outline=p[4], width=2)
+    x, y, s, f = KEY_TEXT['handheld']['CLAUDE is thinking...']
     n = min(len(s), tick(t) * 3)
-    d.text((12, 142), s[:n], font=FONT9, fill=p[0])
-    if tick(t) // 4 % 2: d.polygon([(162, 162), (168, 162), (165, 166)], fill=p[0])
+    d.text((x, y), s[:n], font=f, fill=p[4])
+    if tick(t) // 4 % 2: d.polygon([(162, 163), (168, 163), (165, 167)], fill=p[4])
     return im
 
 
 def galaxy(t):
-    im, d = new((14, 10, 30))
-    bands(d, (12, 8, 26), (36, 22, 62), 6)
-    stars(d, t, 9, 50, cols=((200, 190, 240), (80, 70, 120)))
+    """spiral galaxy, core top-right of Clawd's head"""
+    im, d = new((16, 12, 34))
+    bands(d, (14, 10, 30), (40, 26, 68), 6)
+    stars(d, t, 9, 70, cols=((220, 210, 250), (90, 80, 130)))
     rot = step(t) * 0.1                         # 0.1 rad/s (~6 deg/s): no vortex
+    cx, cy = 126, 48
     rnd = random.Random(11)
     for i in range(420):
         arm = i % 3
-        r = 4 + (i / 420) * 80
-        a = arm * 2.094 + r * 0.06 + rot + rnd.uniform(-0.25, 0.25)
-        x = 90 + math.cos(a) * r; y = 90 + math.sin(a) * r * 0.62
-        c = (210, 200, 250) if r < 20 else ((150, 140, 220) if r < 50 else (100, 90, 170))
+        r = 4 + (i / 420) * 64
+        a = arm * 2.094 + r * 0.075 + rot + rnd.uniform(-0.25, 0.25)
+        x = cx + math.cos(a) * r; y = cy + math.sin(a) * r * 0.62
+        c = (236, 230, 255) if r < 18 else ((170, 160, 236) if r < 42 else (110, 100, 180))
         d.point((x, y), fill=c)
-    d.ellipse([82, 85, 98, 95], fill=(230, 224, 250))
+    d.ellipse([cx - 8, cy - 5, cx + 8, cy + 5], fill=(200, 190, 240))
+    d.ellipse([cx - 5, cy - 3, cx + 5, cy + 3], fill=(246, 242, 255))
     return im
 
 
 def chart(t):
+    """benchmark bars rising left -> right of centre; the SOTA bar on the right margin"""
     im, d = new((18, 22, 34))
     bands(d, (16, 20, 32), (34, 40, 62), 6)
     for y in range(30, 150, 20):
-        d.line([20, y, 166, y], fill=(40, 48, 70))
+        d.line([8, y, 176, y], fill=(40, 48, 70))
     vals = [22, 30, 36, 48, 58, 80, 118]
     for i, v in enumerate(vals[:-1]):
-        x = 26 + i * 20
-        d.rectangle([x, 150 - v, x + 12, 150], fill=(100, 110, 150))
+        x = 86 + i * 13
+        d.rectangle([x, 150 - v, x + 9, 150], fill=(110, 120, 160))
+        d.rectangle([x, 150 - v, x + 9, 151 - v], fill=(190, 196, 220))
     # the SOTA bar is nearly there and ticks up 1 art px per step, label riding on top
-    x = 26 + 6 * 20
-    h = min(vals[-1], vals[-1] - 8 + tick(t))     # full height at 0.8 s
-    d.rectangle([x, 150 - h, x + 12, 150], fill=IVORY)
-    d.line([20, 150, 166, 150], fill=(140, 150, 180))
-    d.text((x - 14, 150 - h - 16), "SOTA", font=FONT9, fill=IVORY)
+    x = 86 + 6 * 13
+    h = min(vals[-1], vals[-1] - 6 + tick(t))     # full height at 0.6 s
+    d.rectangle([x, 150 - h, x + 9, 150], fill=(176, 172, 196))
+    d.rectangle([x, 150 - h, x + 9, 150 - h + 2], fill=LIT)
+    d.rectangle([x, 150 - h, x, 150], fill=LIT); d.rectangle([x + 9, 150 - h, x + 9, 150], fill=LIT)
+    d.line([8, 150, 176, 150], fill=(150, 160, 190))
+    _text(d, 'chart', 'SOTA', LIT, dy=vals[-1] - h)
     if h >= vals[-1] and tick(t) // 3 % 2:     # sparkles, ~1.7 Hz, 12 px
-        for sx, sy in ((x - 6, 20), (x + 18, 26), (x + 20, 10)):
-            d.rectangle([sx, sy, sx + 1, sy + 1], fill=IVORY)
+        for sx, sy in ((x - 8, 24), (x + 12, 40), (x - 14, 44)):
+            d.rectangle([sx, sy, sx + 1, sy + 1], fill=LIT)
     return im
 
 
 def atom(t):
+    """the atom stands on the right margin; 2x2 orbit dots, nucleus drawn on top"""
     im, d = new((14, 18, 36))
     bands(d, (12, 14, 30), (30, 34, 66), 6)
-    stars(d, t, 21, 30, cols=((170, 180, 230), (60, 66, 110)))
+    stars(d, t, 21, 40, cols=((170, 180, 230), (60, 66, 110)))
     ph = step(t)
-    for k, (rx, ry, rot) in enumerate(((70, 22, 0.0), (70, 22, 1.05), (70, 22, 2.1))):
-        pts = []
-        for i in range(90):
-            a = i / 90 * 6.283
+    cx, cy, rx, ry = 150, 90, 27, 10
+    orbit = (206, 224, 255)
+    els = []
+    for k, rot in enumerate((0.0, 1.05, 2.1)):
+        cr, sr = math.cos(rot), math.sin(rot)
+        for i in range(30):
+            a = i / 30 * 6.283
             x, y = math.cos(a) * rx, math.sin(a) * ry
-            pts.append((90 + x * math.cos(rot) - y * math.sin(rot), 90 + x * math.sin(rot) + y * math.cos(rot)))
-        for i, p in enumerate(pts):
-            if i % 2 == 0:
-                d.point(p, fill=(100, 120, 190))
-        a = ph * (0.10 + k * 0.02) + k * 2.1     # electrons: <= 70 * 0.14 = 10 px/s = 1 art px per step
+            px, py = round(cx + x * cr - y * sr), round(cy + x * sr + y * cr)
+            d.rectangle([px, py, px + 1, py + 1], fill=orbit)
+        a = ph * (0.30 + k * 0.03) + k * 2.1     # electrons: <= 27 * 0.36 = 10 px/s = 1 art px per step
         x, y = math.cos(a) * rx, math.sin(a) * ry
-        ex, ey = 90 + x * math.cos(rot) - y * math.sin(rot), 90 + x * math.sin(rot) + y * math.cos(rot)
-        d.rectangle([ex - 2, ey - 2, ex + 2, ey + 2], fill=(190, 220, 255))
-    d.ellipse([82, 82, 98, 98], fill=(150, 160, 220)); d.ellipse([86, 84, 96, 92], fill=(200, 210, 250))
+        els.append((cx + x * cr - y * sr, cy + x * sr + y * cr))
+    d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=(14, 18, 36))     # clear the orbits behind the nucleus
+    d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(150, 160, 220))
+    for nx, ny in ((-2, -2), (2, -1), (-1, 2), (3, 3)):
+        d.rectangle([cx + nx - 1, cy + ny - 1, cx + nx + 1, cy + ny + 1], fill=(244, 246, 255))
+    for ex, ey in els:
+        d.rectangle([ex - 2, ey - 2, ex + 2, ey + 2], fill=(250, 250, 255))
     return im
 
 
@@ -461,7 +550,7 @@ SCENES = {n: _tagged(n, f) for n, f in (
 )}
 
 # the B-prime beat-cut order (galaxy loops back to typo)
-ORDER_BPRIME = ['typo', 'handheld', 'vending', 'chalkboard', 'dna', 'atom', 'chart', 'space', 'mars', 'galaxy']
+ORDER_BPRIME = ['typo', 'vending', 'handheld', 'dna', 'chalkboard', 'atom', 'chart', 'space', 'mars', 'galaxy']
 
 
 # ---------------------------------------------------------------- palettes
@@ -487,46 +576,55 @@ def mute(im, sat=0.45, dark=0.92):
     return Image.fromarray(np.clip((L + (a - L) * sat) * dark, 0, 255).astype(np.uint8))
 
 
-# 'hue' mode: each scene's luminance (PIL 'L') is mapped through a 7-step ramp of its own hue family.
+# 'hue' mode: each scene's luminance (PIL 'L') is mapped through an 8-step ramp of its own hue family.
 # All ramps share the same luminance at each step (HUE_Y, WCAG relative luminance), so a cut changes
-# hue but not light: the input anchors are HUE_AT.  Ramps were built in OKLCH at those luminances
-# with a small pixel-art hue shift along the ramp, then frozen here as plain sRGB.  Mars' light end
-# desaturates toward sand so no level lands near Clawd orange (CIE76 dE >= 25 everywhere).
-# Accent keys (RED, TIE, METAL, ...) are exact colours drawn by the scenes; they map to the
-# scene's accent colours instead of the ramp (small areas only).
-HUE_AT = (0, 24, 48, 80, 128, 190, 255)
-HUE_Y = (0.002, 0.008, 0.019, 0.040, 0.085, 0.17, 0.30)
+# hue but not light: the input anchors are HUE_AT.  Fields are drawn at L <= ~110 (Y <= 0.07); line art,
+# key text and icons at L >= 225 (Y 0.33-0.42).  Ramps were built in OKLCH at those luminances with a
+# small pixel-art hue shift along the ramp and a pale light end (legible text), then frozen as sRGB.
+# Mars' and the chalkboard's light ends desaturate toward sand / cream so no level lands near Clawd
+# orange (CIE76 dE >= 36 everywhere).  Accent keys (RED, TIE, METAL, ...) are exact colours drawn by
+# the scenes; they map to the scene's accent colours instead of the ramp (small areas only).
+HUE_AT = (0, 24, 48, 80, 128, 176, 216, 255)
+HUE_Y = (0.002, 0.008, 0.019, 0.040, 0.085, 0.16, 0.30, 0.42)
 
 
-def _hue(family, ramp, accents=None):
-    """ramp: 7 sRGB colours at HUE_Y (dark -> light); accents: {key colour drawn by the scene: output colour}.
+def _hue(family, ramp, accents=None, icon=None):
+    """ramp: 8 sRGB colours at HUE_Y (dark -> light); accents: {key colour drawn by the scene: output colour};
+    icon: the bright accent of the scene's mosaic tile icon (Y >= 0.3).
     swatch = the scene's typical backdrop colour (ramp[2]) for mosaic tiles / grout."""
-    return {'family': family, 'ramp': ramp, 'at': HUE_AT, 'accents': dict(accents or {}), 'swatch': ramp[2]}
+    return {'family': family, 'ramp': ramp, 'at': HUE_AT, 'accents': dict(accents or {}), 'swatch': ramp[2],
+            'icon': icon or ramp[-1]}
 
 
+_GREEN = [(0, 9, 3), (0, 27, 11), (1, 45, 19), (0, 66, 27), (37, 93, 48), (78, 121, 80), (126, 157, 123), (158, 180, 153)]
 # neighbours in ORDER_BPRIME never share a family (galaxy -> typo closes the loop)
 HUE = {
-    'typo': _hue('green', [(0, 9, 2), (1, 27, 7), (1, 45, 12), (0, 67, 12), (42, 93, 40), (89, 124, 82), (135, 155, 128)],
-                 {RED: (173, 60, 95), DEL_BG: (57, 13, 23)}),
-    'handheld': _hue('olive', [(7, 7, 0), (23, 23, 0), (38, 39, 0), (56, 59, 0), (80, 87, 0), (111, 119, 67), (145, 152, 121)]),
-    'vending': _hue('indigo', [(6, 3, 28), (22, 12, 64), (39, 26, 90), (58, 45, 115), (85, 72, 141), (117, 107, 161), (151, 145, 178)],
-                    {TIE: (163, 27, 65), METAL: (120, 122, 130), METAL_HI: (176, 178, 186)}),
-    'chalkboard': _hue('bottle green', [(0, 9, 1), (1, 27, 1), (6, 45, 0), (22, 65, 0), (52, 92, 26), (95, 123, 74), (138, 154, 124)],
-                       {RED: (163, 27, 65), WOOD: (58, 40, 30)}),
-    'dna': _hue('teal', [(0, 8, 12), (2, 25, 30), (4, 42, 49), (7, 63, 71), (8, 91, 101), (43, 125, 135), (113, 156, 161)]),
-    'atom': _hue('blue-violet', [(6, 2, 34), (19, 7, 75), (29, 23, 105), (42, 45, 131), (62, 75, 158), (95, 111, 175), (135, 148, 188)]),
-    'chart': _hue('magenta', [(20, 1, 16), (49, 0, 40), (72, 9, 59), (97, 29, 79), (126, 58, 104), (152, 98, 130), (174, 139, 158)]),
-    'space': _hue('navy', [(0, 6, 25), (0, 21, 54), (0, 37, 81), (9, 57, 107), (40, 84, 133), (83, 117, 155), (129, 151, 175)],
-                  {FLAME: (236, 216, 150), SMOKE: (120, 121, 128), SMOKE_DK: (72, 80, 104)}),
-    'mars': _hue('rust', [(19, 3, 3), (46, 10, 7), (67, 24, 14), (84, 47, 33), (102, 77, 64), (127, 112, 102), (159, 147, 137)],
-                 {EARTH: (31, 100, 162)}),
-    'galaxy': _hue('violet', [(12, 2, 27), (35, 5, 60), (55, 18, 85), (76, 38, 109), (103, 66, 135), (132, 103, 156), (160, 142, 175)]),
+    'typo': _hue('green', _GREEN, {RED: (249, 120, 155), DEL_BG: (57, 13, 23), ADD_HI: (150, 224, 160)}, icon=(92, 189, 117)),
+    'vending': _hue('indigo', [(6, 5, 22), (21, 16, 56), (37, 29, 85), (56, 46, 112), (83, 73, 141), (112, 104, 164), (150, 144, 190), (175, 169, 205)],
+                    {TIE: (190, 34, 74), METAL: (150, 152, 162), METAL_HI: (196, 198, 206)}, icon=(172, 159, 243)),
+    'handheld': _hue('olive', [(7, 7, 0), (23, 23, 0), (39, 39, 0), (58, 59, 0), (84, 86, 2), (111, 115, 58), (148, 152, 110), (172, 176, 144)],
+                     icon=(174, 180, 61)),
+    'dna': _hue('teal', [(0, 8, 10), (1, 25, 28), (3, 42, 45), (6, 63, 66), (6, 92, 95), (35, 123, 125), (101, 159, 159), (139, 181, 181)],
+                icon=(25, 188, 189)),
+    'chalkboard': _hue('amber brown', [(16, 4, 0), (38, 17, 0), (59, 31, 0), (83, 48, 0), (107, 77, 39), (127, 108, 84), (159, 147, 130), (181, 173, 159)],
+                       {WOOD: (74, 44, 22), STAMP: (91, 190, 98)}, icon=(91, 190, 98)),
+    'atom': _hue('blue-violet', [(1, 6, 23), (2, 20, 57), (3, 35, 87), (14, 54, 115), (39, 82, 145), (74, 113, 167), (120, 151, 193), (151, 176, 208)],
+                 icon=(116, 173, 244)),
+    'chart': _hue('magenta', [(17, 2, 14), (44, 6, 37), (69, 15, 57), (95, 32, 78), (125, 59, 104), (152, 92, 130), (183, 135, 163), (201, 163, 183)],
+                  icon=(234, 138, 203)),
+    'space': _hue('navy', [(2, 7, 19), (4, 22, 48), (8, 38, 74), (21, 57, 100), (46, 84, 128), (80, 114, 152), (125, 152, 181), (154, 176, 199)],
+                  {FLAME: (236, 216, 150), SMOKE: (120, 121, 128), SMOKE_DK: (72, 80, 104)}, icon=(170, 196, 226)),
+    'mars': _hue('rust', [(17, 3, 2), (45, 11, 4), (69, 23, 5), (90, 43, 22), (113, 73, 52), (132, 106, 91), (163, 146, 134), (184, 171, 162)],
+                 {EARTH: (31, 100, 162)}, icon=(244, 116, 151)),
+    'galaxy': _hue('violet', [(10, 4, 21), (31, 12, 53), (51, 23, 81), (73, 40, 107), (100, 67, 136), (128, 99, 159), (163, 140, 186), (185, 167, 202)],
+                   icon=(193, 152, 240)),
     # mosaic-thumbnail-only scenes
-    'terminal': _hue('green', [(0, 9, 2), (1, 27, 7), (1, 45, 12), (0, 67, 12), (42, 93, 40), (89, 124, 82), (135, 155, 128)]),
-    'datacenter': _hue('steel blue', [(0, 8, 14), (1, 25, 34), (2, 42, 54), (3, 62, 77), (0, 90, 110), (70, 122, 136), (123, 154, 162)]),
-    'golden_gate': _hue('plum dusk', [(19, 2, 12), (47, 5, 31), (70, 16, 48), (94, 35, 67), (123, 63, 91), (149, 101, 120), (172, 141, 152)],
-                        {BRIDGE: (117, 31, 52), BRIDGE_DK: (82, 22, 36)}),
-    '_default': _hue('slate', [(3, 7, 14), (10, 23, 37), (23, 39, 57), (39, 58, 77), (65, 84, 104), (101, 116, 131), (140, 150, 159)]),
+    'terminal': _hue('green', _GREEN, icon=(92, 189, 117)),
+    'datacenter': _hue('steel blue', [(0, 8, 13), (0, 25, 33), (1, 42, 53), (2, 62, 77), (8, 90, 109), (63, 119, 135), (114, 156, 167), (148, 179, 187)],
+                       icon=(80, 183, 206)),
+    'golden_gate': _hue('plum dusk', [(16, 3, 10), (42, 10, 29), (66, 21, 47), (91, 38, 66), (121, 64, 92), (147, 97, 118), (179, 138, 154), (197, 165, 176)],
+                        {BRIDGE: (117, 31, 52), BRIDGE_DK: (82, 22, 36)}, icon=(236, 118, 178)),
+    '_default': _hue('slate', [(4, 7, 12), (14, 23, 34), (25, 39, 54), (41, 58, 76), (66, 84, 103), (97, 113, 129), (137, 151, 163), (164, 175, 184)]),
 }
 
 
@@ -577,3 +675,247 @@ def palette(im, mode=False, name=None):
 
 def render(name, t, size=1080, mono=False):
     return palette(SCENES[name](t), mono, name).resize((size, size), Image.NEAREST)
+
+
+# ---------------------------------------------------------------- mosaic tiles
+# one bright icon per scene on a 12x12 (or 16x16) grid: '#' = the scene's icon accent (HUE[name]['icon']),
+# '+' / '*' = in-family detail shades, '.' = the scene's dark swatch
+ICONS = {
+    'typo': [            # check mark
+        "............",
+        "............",
+        "..........#.",
+        ".........##.",
+        "........###.",
+        ".##....###..",
+        ".###..###...",
+        "..#####.....",
+        "...###......",
+        "....#.......",
+        "............",
+        "............"],
+    'terminal': [        # >_ prompt window
+        "............",
+        ".##########.",
+        ".#++++++++#.",
+        ".#........#.",
+        ".#.#......#.",
+        ".#..#.....#.",
+        ".#...#....#.",
+        ".#..#.....#.",
+        ".#.#..###.#.",
+        ".#........#.",
+        ".##########.",
+        "............"],
+    'vending': [         # a tungsten cube
+        "............",
+        ".....##.....",
+        "...######...",
+        ".##########.",
+        ".++######**.",
+        ".++++##****.",
+        ".+++++*****.",
+        ".+++++*****.",
+        ".+++++*****.",
+        "..++++****..",
+        "....++**....",
+        "............"],
+    'handheld': [        # Game Boy
+        "...######...",
+        "..########..",
+        "..#......#..",
+        "..#.++++.#..",
+        "..#.++++.#..",
+        "..#......#..",
+        "..########..",
+        "..#.######..",
+        "..........#.",
+        "..#.###.#.#.",
+        "..#######.#.",
+        "...######..."],
+    'dna': [             # double helix
+        "...#....#...",
+        "...##++##...",
+        "....####....",
+        ".....##.....",
+        "....####....",
+        "...##++##...",
+        "...#....#...",
+        "...##++##...",
+        "....####....",
+        ".....##.....",
+        "....####....",
+        "...##++##..."],
+    'chalkboard': [      # boxed QED stamp (16 grid)
+        "................",
+        "................",
+        "................",
+        "################",
+        "#..............#",
+        "#.###.###.##...#",
+        "#.#.#.#...#.#..#",
+        "#.#.#.##..#.#..#",
+        "#.###.#...#.#..#",
+        "#...#.###.##...#",
+        "#..............#",
+        "################",
+        "................",
+        "................",
+        "................",
+        "................"],
+    'atom': [            # nucleus + three orbits
+        "............",
+        "....#..#....",
+        "...#.##.#...",
+        ".###.##.###.",
+        "#...#..#...#",
+        "#..#.##.#..#",
+        "#..#.##.#..#",
+        "#...#..#...#",
+        ".###.##.###.",
+        "...#.##.#...",
+        "....#..#....",
+        "............"],
+    'chart': [           # rising bars, the last one SOTA
+        "............",
+        "..........#.",
+        ".........###",
+        "..........#.",
+        ".........##.",
+        "......##.##.",
+        "......##.##.",
+        "...##.##.##.",
+        "...##.##.##.",
+        "##.##.##.##.",
+        "############",
+        "............"],
+    'space': [           # rocket
+        ".....##.....",
+        "....####....",
+        "....####....",
+        "....#..#....",
+        "....#..#....",
+        "....####....",
+        "...######...",
+        "..##.##.##..",
+        "..#..##..#..",
+        ".....**.....",
+        ".....**.....",
+        "......*....."],
+    'mars': [            # red planet with craters
+        "............",
+        "....####....",
+        "..########..",
+        "..###++###..",
+        ".####++#####",
+        ".##########.",
+        ".######++##.",
+        ".#+####++##.",
+        "..########..",
+        "..#####+##..",
+        "....####....",
+        "............"],
+    'galaxy': [          # spiral
+        "............",
+        "....#####...",
+        "..##.....#..",
+        ".#...###..#.",
+        ".#..#...#.#.",
+        "#..#.##..#..",
+        "#..#.##.#...",
+        "#..#...#....",
+        ".#..###.....",
+        ".#.......#..",
+        "..##...##...",
+        "....###....."],
+    'datacenter': [      # server rack
+        "............",
+        "..########..",
+        "..#++++.*#..",
+        "..########..",
+        "..#++++.*#..",
+        "..########..",
+        "..#++++.*#..",
+        "..########..",
+        "..#++++.*#..",
+        "..########..",
+        "..#......#..",
+        "............"],
+    'golden_gate': [     # suspension bridge
+        "............",
+        "..#......#..",
+        "..#......#..",
+        ".###....###.",
+        "#.#.#..#.#.#",
+        "..#..##..#..",
+        "############",
+        "..#......#..",
+        "..#......#..",
+        "..#......#..",
+        "............",
+        "............"],
+}
+
+
+def _icon_shades(name):
+    """'#' icon accent, '+' mid shade, '*' light detail (flame / LED / lit face), '.' swatch"""
+    spec = HUE.get(name, HUE['_default'])
+    r = spec['ramp']
+    acc = spec['icon']
+    sh = {'#': acc, '.': spec['swatch'], '+': r[5], '*': r[4]}
+    if name == 'space':
+        sh['*'] = HUE['space']['accents'][FLAME]
+    elif name == 'datacenter':
+        sh['*'] = HUE['typo']['icon']
+    elif name == 'vending':
+        sh['+'] = r[5]; sh['*'] = r[4]
+    elif name in ('typo', 'terminal'):
+        sh['+'] = r[4]
+    elif name == 'dna':
+        sh['+'] = r[6]
+    elif name == 'mars':
+        sh['+'] = (176, 70, 96)
+    elif name == 'handheld':
+        sh['+'] = r[5]
+    return sh
+
+
+def tile(name, px):
+    """simplified mosaic tile, an RGB px x px image: the scene's dark hue swatch plus one bright centred
+    pixel-art icon in the scene's accent (Y >= 0.3), drawn on a 12x12 / 16x16 grid and nearest-scaled
+    by the largest whole factor that fits (the rest is swatch margin, so cells never go uneven)."""
+    pat = ICONS.get(name, ICONS['terminal'])
+    g = len(pat)
+    sh = _icon_shades(name if name in ICONS else 'terminal')
+    small = Image.new('RGB', (g, g), sh['.'])
+    pxs = small.load()
+    for y, row in enumerate(pat):
+        for x, ch in enumerate(row[:g]):
+            pxs[x, y] = sh.get(ch, sh['.'])
+    px = int(px)
+    if px < g:
+        return small.resize((px, px), Image.BOX)
+    k = px // g
+    out = Image.new('RGB', (px, px), sh['.'])
+    out.paste(small.resize((g * k, g * k), Image.NEAREST), ((px - g * k) // 2, (px - g * k) // 2))
+    out.info['scene'] = name
+    return out
+
+
+def tile_sheet(path, sizes=(48, 24), names=None, gap=8):
+    """contact sheet of every tile at each size (rows), on Clawd-orange grout; returns path"""
+    names = names or list(ORDER_BPRIME) + ['datacenter', 'golden_gate', 'terminal']
+    big = max(sizes)
+    col = big + gap
+    W = Image.new('RGB', (gap + col * len(names), gap + (big + gap) * len(sizes) + 12), (20, 20, 19))
+    d = ImageDraw.Draw(W)
+    for i, n in enumerate(names):
+        d.text((gap + i * col, 0), n[:8], font=FONT9, fill=(200, 200, 200))
+        y = 12 + gap
+        for s in sizes:
+            x = gap + i * col
+            d.rectangle([x - 2, y - 2, x + s + 1, y + s + 1], fill=(217, 119, 87))
+            W.paste(tile(n, s), (x, y))
+            y += big + gap
+    W.save(path)
+    return path
