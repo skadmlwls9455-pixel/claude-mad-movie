@@ -276,8 +276,12 @@ class Anim:
         n = int(self.dur * self.fps)
         cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
                '-s', f'{self.size}x{self.size}', '-r', str(self.fps), '-i', '-', '-i', audio_path,
-               '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-tune', 'animation',
-               '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]
+               # BT.709 matrix + tags: ffmpeg's default (untagged BT.601) shifts #D97757 to ~(225,127,83)
+               '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
+               '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '10', '-tune', 'animation',
+               '-g', '60', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+               '-color_range', 'tv', '-c:a', 'aac', '-profile:a', 'aac_low', '-ar', '48000', '-b:a', '256k',
+               '-shortest', '-movflags', '+faststart', out]
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
         for i in range(n):
             p.stdin.write(self.frame(i / self.fps).convert('RGB').tobytes())
