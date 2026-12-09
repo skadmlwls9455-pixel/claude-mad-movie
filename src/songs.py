@@ -231,13 +231,14 @@ SONGS['A2_chipfunk8_122'] = chip_funk8
 # ---------------------------------------------------------------- D: HOOK-CHIP (earworm rebuild)
 # Structural lessons from the user's reference track (analysed, not copied):
 #   ~132 BPM, major key, I-vi-IV-iv loop (the minor iv is the bittersweet 'sigh'),
-#   2-bar call/response hook: repeated-note dotted-8th stabs -> held high note + falling run,
+#   2-bar call/response hook: repeated-note dotted-8th stabs -> held high note + zigzag fall
+#   (a straight scale run matched Joy to the World on 5 intervals in the soundalike check),
 #   3-3-2 groove, hard full-mix stutter gates and a silent 16th right before big downbeats.
 # (step16, semitones above tonic, length in 16ths)
 HOOK_CALL = [(0, 7, 2), (3, 7, 2), (6, 7, 2), (9, 7, 2), (12, 9, 1), (14, 11, 2)]           # G G G G  A B ->
-HOOK_RESP = [(0, 16, 3), (3, 14, 1), (4, 12, 2), (6, 11, 1), (7, 9, 3), (10, 7, 2), (12, 4, 4)]  # E D C B A G E
+HOOK_RESP = [(0, 16, 3), (3, 12, 1), (4, 14, 2), (6, 11, 1), (7, 7, 3), (10, 9, 2), (12, 4, 4)]  # E C D B G A E (zigzag fall)
 HOOK_CALL2 = [(0, 9, 2), (3, 9, 2), (6, 9, 2), (9, 9, 2), (12, 10, 1), (14, 12, 2)]         # A A A A  Bb C ->
-HOOK_SIGH = [(0, 15, 3), (3, 14, 1), (4, 12, 2), (6, 8, 1), (7, 7, 3), (10, 5, 2), (12, 7, 4)]  # Eb D C Ab G F G
+HOOK_SIGH = [(0, 15, 3), (3, 12, 1), (4, 14, 2), (6, 10, 1), (7, 7, 3), (10, 8, 2), (12, 7, 4)]  # Eb C D Bb G Ab G
 HOOK_CHORDS = {'I': [0, 4, 7], 'vi': [-3, 0, 4], 'IV': [-7, -3, 0], 'iv': [-7, -4, 0]}
 HOOK_ROOTS = {'I': -24, 'vi': -27, 'IV': -31, 'iv': -31}
 
@@ -275,8 +276,9 @@ def hook_chip8(bpm=132):
     T = n2m('C5')
     S.intro_hits = [st / 4 for st, _, _ in HOOK_CALL]           # the animatic syncs Clawd's arms to these
     # bar 0: the call, alone (plus a pad so the key is clear), build at the end
-    play_motif(S, 0, T, HOOK_CALL, 'lead', 0.85, duty=0.25)
+    play_motif(S, 0, T, HOOK_CALL, 'lead', 0.85, duty=0.125)       # thin pulse = close-up; widens as the camera pulls out
     _pad(S, 0, T, 'I', 0.07)
+    S.add('sub', 'sub', S.s(14), T + HOOK_ROOTS['I'], S.s(1), 0.5)  # 808 pickup an 8th early: the downbeat lands
     S.add('fx', 'riser', S.s(8), None, S.s(8), 0.5)
     for st in (12, 13, 14):
         S.add('drums', 'snare', S.s(st), gain=0.3 + 0.12 * (st - 12))
@@ -286,12 +288,12 @@ def hook_chip8(bpm=132):
     for bar, chord, notes in plan:
         _groove(S, bar, T, chord)
         _pad(S, bar, T, chord)
-        play_motif(S, bar, T, notes, 'lead', 0.9, duty=0.25)
+        play_motif(S, bar, T, notes, 'lead', 0.9, duty=0.25 if bar < 3 else 0.375)
         play_motif(S, bar, T + 12, notes, 'arp', 0.22, duty=0.125)          # sparkle octave
     # bar 5: peak, the call an octave up with a third below, last two beats stutter-gated
     _groove(S, 5, T, 'I', 1.1, hats_open=True)
     _pad(S, 5, T, 'I')
-    play_motif(S, 5, T + 12, HOOK_CALL, 'lead', 0.75, duty=0.25, harmony=MAJ, hgain=0.5)
+    play_motif(S, 5, T + 12, HOOK_CALL, 'lead', 0.75, duty=0.5, harmony=MAJ, hgain=0.5)
     for st in range(8, 16):
         S.add('drums', 'snare', S.s(5 * 16 + st), gain=0.25 + 0.05 * (st - 8))
     S.gates.append((S.s(5 * 16 + 8), S.s(6 * 16), S.s(1), 0.55))       # 16th chops on beats 3-4
@@ -306,6 +308,7 @@ def hook_chip8(bpm=132):
     for st, semi, ln in HOOK_SIGH[:4]:
         S.add('arp', 'arp', S.s(base + 8 + st // 2), T + 12 + semi, S.s(1), 0.2, -0.2, duty=0.25)
     S.add('fx', 'riser', S.s(base), None, S.s(16), 0.7)
+    S.add('sub', 'sub', S.s(base + 14), T + HOOK_ROOTS['I'], S.s(1), 0.5)  # pickup into the click
     S.gates.append((S.s(base + 15), S.s(base + 16), 0, 0.0))         # silence, then the click
     # bar 7: the click: everything lands on I, the call once more, level-up sting, then air -> loop
     base = 7 * 16

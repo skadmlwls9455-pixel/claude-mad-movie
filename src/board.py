@@ -93,7 +93,7 @@ def hooks():
     cell, row, lo, hi = 20, 16, n2m('D5'), n2m('F#6')
     panels = [('A 칩펑크 (이전): 펜타토닉이 위아래로 돌아다님, 화음 Am-F-G', n2m('A4'),
                [('Am', songs.CALL_MIN), ('Am', songs.RESP_MIN), ('F', songs.CALL_MIN), ('G', songs.RESP_MIN)], False),
-              ('D 훅 칩 (새): 같은 음 연타 → 높은 음에서 하강, 4마디째만 단조로 꺾임', n2m('C5'),
+              ('D 훅 칩 (새): 같은 음 연타 → 높은 음에서 지그재그 하강, 4마디째만 단조로 꺾임', n2m('C5'),
                [('C', songs.HOOK_CALL), ('Am', songs.HOOK_RESP), ('F', songs.HOOK_CALL2), ('Fm', songs.HOOK_SIGH)], True)]
     W = 16 + 64 * cell + 16 + 60
     H = len(panels) * ((hi - lo + 1) * row + 110) + 60
@@ -118,7 +118,7 @@ def hooks():
                 m = tonic + semi
                 x = bx + st * cell; y = top + (hi - m) * row
                 col = C.ORANGE if new else (120, 120, 116)
-                if sigh and NAMES[m % 12] in ('G#', 'D#'):
+                if sigh and NAMES[m % 12] in ('G#', 'D#', 'A#'):
                     col = (240, 238, 230)
                 d.rectangle([x + 1, y + 1, x + ln * cell - 2, y + row - 1], fill=col)
                 nm = NAMES[m % 12]; nm = FLAT.get(nm, nm) if (new and chord in ('F', 'Fm')) else nm
