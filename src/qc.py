@@ -18,7 +18,7 @@ the numbers compare with critiques 20 and 21:
   flow   crit21/flow.py   Farneback on 270x270 gray, x4 -> px/frame at 1080
   xsim   crit21 / exp05   bicubic rescale + x264 veryfast CBR (720@2M, 480@768k), PSNR vs
                           the bicubic-rescaled source (ffmpeg psnr, psnr_avg)
-  flash  research/exp05/flashcheck.py on the video concatenated with itself (run with -I)
+  flash  flashcheck.py (WCAG 2.3.1, in this repo) on the video concatenated with itself
 
 The video is decoded once (one ffmpeg pass, split into 90 gray / 90 RGB / 270 RGB / the
 full-res frames needed for the contact sheets and the seam).
@@ -36,7 +36,7 @@ import tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-FLASHCHECK = '/tmp/claude-0/s/042737571720/scratchpad/research/exp05/flashcheck.py'
+FLASHCHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'flashcheck.py')
 
 # Gates (critique 20 = meme, critique 21 = motion).  Numbers are the critics' proposals, revised
 # after the round-1 meme review of B-prime: 'first 1 s mean gray |d| >= 5' cannot be met by
@@ -102,7 +102,10 @@ def decode(info, tmp, sheet_step):
     whose index is a multiple of sheet_step, plus the first and last frame."""
     n = info['n']
     last = max(n - 1, 0)
-    sel = f"not(mod(n\\,{sheet_step}))+eq(n\\,{last})"
+    # every sheet_step-th frame plus the last one; adding eq(n,last) when last is already a
+    # multiple of sheet_step would select that frame twice and shift every later index
+    sel = (f"not(mod(n\\,{sheet_step}))" if last % sheet_step == 0
+           else f"not(mod(n\\,{sheet_step}))+eq(n\\,{last})")
     fc = ('[0:v]split=4[a][b][c][d];'
           '[a]scale=90:90:flags=area,format=gray[g];'
           '[b]scale=90:90:flags=area,format=rgb24[r];'
@@ -301,6 +304,9 @@ def cuts(rgb, gray_d, fps, de=None):
 
 # ----------------------------------------------------------------------------- 3 flash
 def flash(info, tmp, outdir, flashcheck):
+    if not os.path.isfile(flashcheck):
+        return dict(text=f'flashcheck not found at {flashcheck}', method='not run', file=None,
+                    general=None, general_t=None, red=None, red_t=None, frames=None, ok=None)
     lst = os.path.join(tmp, 'concat.txt')
     with open(lst, 'w') as fh:
         q = info['path'].replace("'", "'\\''")
@@ -322,6 +328,9 @@ def flash(info, tmp, outdir, flashcheck):
     res = subprocess.run([sys.executable, '-I', flashcheck, loop, '--fps', f"{info['fps']:g}"],
                          capture_output=True, text=True)
     txt = (res.stdout + res.stderr).strip()
+    if res.returncode == 2:            # the checker could not read the file: report, do not fail
+        return dict(text=txt, method=method, file=loop, general=None, general_t=None, red=None,
+                    red_t=None, frames=None, ok=None)
     g = re.search(r'general: worst (\d+) transitions in 1 s \(at ([\d.]+)s\)', txt)
     r = re.search(r'red:\s+worst (\d+) transitions in 1 s \(at ([\d.]+)s\)', txt)
     nfr = re.search(r': (\d+) frames', txt)
@@ -615,8 +624,12 @@ def gates(R, peak_bar=None, montage_bars=None):
                   txt, ok, 'crit20 H2, review r1'))
     F = R.get('flash')
     if F:
-        G.append(('flashcheck pass on 2x loop (general and red <= 6 transitions/s)',
-                  f"general {F['general']}, red {F['red']}", F['ok'], 'crit20 H2, crit21 B9'))
+        if F['general'] is None or F['red'] is None:       # checker missing, or it could not read the file
+            G.append(('flashcheck pass on 2x loop (general and red <= 6 transitions/s)',
+                      f"not measured: {(F['text'] or '').strip().splitlines()[0][:160]}", None, 'crit20 H2, crit21 B9'))
+        else:
+            G.append(('flashcheck pass on 2x loop (general and red <= 6 transitions/s)',
+                      f"general {F['general']}, red {F['red']}", F['ok'], 'crit20 H2, crit21 B9'))
     S = R.get('seam')
     if S:
         G.append((f'loop seam: last frame == frame 0 (<= {GATE_SEAM_PCT:g} % px |diff|>{SEAM_PIX_THR})',

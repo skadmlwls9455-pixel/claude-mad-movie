@@ -296,6 +296,9 @@ class Anim3(Anim):
                '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
                '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '10', '-tune', 'animation',
                '-g', '60', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+               # ffmpeg 8/9 does not pass -color_primaries/-color_trc on to libx264 any more; without
+               # this the mp4 carries colour_space=bt709 but primaries/transfer=unknown
+               '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709',
                '-color_range', 'tv', '-c:a', 'aac', '-profile:a', 'aac_low', '-ar', '48000', '-b:a', '256k',
                '-t', f'{self.dur:.3f}', '-movflags', '+faststart', out]
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
