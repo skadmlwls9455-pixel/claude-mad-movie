@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
+.venv/
 drafts/bgm/*.wav
+# generated QC output (keep drafts/qc/README.md; regenerate the rest with src/qc.py)
+drafts/qc/*
+!drafts/qc/README.md

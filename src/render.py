@@ -38,6 +38,7 @@ def ease_out(x):
 
 def pix_text(img, text, cy, scale=6, font=F_BOLD, size=12, fill=C.IVORY, shadow=True, cx=None):
     """crisp pixel text: render at logical res, nearest-upscale, paste centred"""
+    scale = max(1, int(scale))          # small preview sizes (size < 180) would round this to 0
     f = ImageFont.truetype(font, size)
     l, t, r, b = f.getbbox(text)
     w, h = r - l + 2, b - t + 2
@@ -280,6 +281,10 @@ class Anim:
                '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p',
                '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'slow', '-crf', '10', '-tune', 'animation',
                '-g', '60', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+               # ffmpeg 8/9 no longer passes -color_primaries/-color_trc to libx264 (the mp4 then has
+               # colour_space=bt709 but primaries/transfer=unknown, which players and X may guess at),
+               # so the x264 side gets them explicitly as well
+               '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709',
                '-color_range', 'tv', '-c:a', 'aac', '-profile:a', 'aac_low', '-ar', '48000', '-b:a', '256k',
                '-shortest', '-movflags', '+faststart', out]
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE)

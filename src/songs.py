@@ -162,13 +162,9 @@ def jersey():
 
 SONGS = {'A_chipfunk_130': chip_funk, 'B_anthem_150': anthem, 'C_jersey_140': jersey}
 
-if __name__ == '__main__':
-    out = sys.argv[1] if len(sys.argv) > 1 else '.'
-    os.makedirs(out, exist_ok=True)
-    for name, fn in SONGS.items():
-        S, sends = fn()
-        S.write(os.path.join(out, name + '.wav'), sends)
-        print(name, f'{S.len:.2f}s @ {S.bpm} BPM')
+# arrangements written as a seamless loop: the reverb/delay tail is folded back onto the start, so the
+# file is exactly S.len seconds and frames 0 and 1 meet without a click (render3 uses A3 this way)
+LOOP_SONGS = {'A3_chipfunk_loop6_120'}
 
 
 # ---------------------------------------------------------------- A v2: 8-bar chip-funk (Magnus-informed)
@@ -387,3 +383,19 @@ def chip_funk_loop6(bpm=120):
 
 
 SONGS['A3_chipfunk_loop6_120'] = chip_funk_loop6
+
+
+if __name__ == '__main__':
+    # write every sketch (this block used to sit above A2/D/A3, so the CLI only produced the first three)
+    import shutil, subprocess
+    out = sys.argv[1] if len(sys.argv) > 1 else '.'
+    os.makedirs(out, exist_ok=True)
+    for name, fn in SONGS.items():
+        S, sends = fn()
+        wav = os.path.join(out, name + '.wav')
+        S.write(wav, sends, loop=name in LOOP_SONGS)
+        if shutil.which('ffmpeg'):          # the renderers read drafts/bgm/*.mp3
+            br = '256k' if name in LOOP_SONGS else '192k'   # loop track: a little more headroom
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-codec:a', 'libmp3lame',
+                            '-b:a', br, os.path.join(out, name + '.mp3')], check=True)
+        print(name, f'{S.len:.2f}s @ {S.bpm} BPM')
